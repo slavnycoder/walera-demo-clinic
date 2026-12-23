@@ -18,6 +18,6 @@ def post(url: str, body: Any, token: str | None = None) -> tuple[int, Any]:
     return response.status_code, response.json()
 
 
-def ask(username: str, channel: str, snapshot: bool = True, token: str | None = None) -> tuple[int, Any]:
+def ask(username: str, channel: str, snapshot: bool = True) -> tuple[int, Any]:
     """What Walera asks on behalf of this person."""
-    return post("/auth/sessions", {"channel": channel, "snapshot": snapshot}, token or tokens.issue(username, 60))
+    return post("/auth/sessions", {"channel": channel, "snapshot": snapshot}, tokens.issue(username, 60))

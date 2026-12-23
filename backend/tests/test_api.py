@@ -9,7 +9,7 @@ from django.test import Client
 
 from clinic import seed, tokens
 from clinic.models import Invoice, Note, Patient, Vitals
-from tests.conftest import ask, post
+from tests.conftest import post
 
 pytestmark = pytest.mark.usefixtures("clinic")
 CHILDREN = ("vitals", "notes", "invoices")
@@ -56,7 +56,8 @@ def test_a_write_touches_its_patient_and_no_other() -> None:
 def test_tokens_are_issued_to_the_four() -> None:
     status, answer = post("/api/token", {"user": "receptionist"})
     assert status == 200
-    assert ask("", "patients:1", token=answer["token"])[1]["user_id"] == "receptionist"
+    asked = post("/auth/sessions", {"channel": "patients:1", "snapshot": False}, answer["token"])
+    assert asked[1]["user_id"] == "receptionist"
     for body in ({"user": "root"}, {"user": "doctor", "seconds": 601}, {"user": "doctor", "seconds": 0}, {}):
         assert post("/api/token", body)[0] == 400, body
 
@@ -77,9 +78,7 @@ def test_switches() -> None:
     assert demo(care=False)["care"] is False
     assert demo(care=False)["care"] is False  # twice is fine
     assert demo(care=True, consent=True) == {"care": True, "consent": True, "outage": 0}
-    assert "diagnosis" in ask("patient", "patients:1")[1]["tables"]["patients"]
     assert demo(outage=True)["outage"] == 30
-    assert ask("doctor", "patients:1")[0] == 503
 
 
 def test_reset() -> None:

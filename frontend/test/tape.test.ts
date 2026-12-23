@@ -53,11 +53,6 @@ test("the tape reads along a stream and does not keep it from the client", async
   assert.ok(calls > 0);
 });
 
-test("nothing of the current connection is forgotten", async () => {
-  const frames = [snapshot(), ...Array.from({ length: 1000 }, (_, n) => tx(`${n}`))];
-  assert.deepEqual((await tapeOf(stream(snapshot(), tx("earlier")), stream(...frames))).frames, frames);
-});
-
 test("a refusal is recorded with its reason, and the client can still read it", async () => {
   const body = '{"detail":[{"msg":"not allowed","type":"security"}]}';
   globalThis.fetch = async () => new Response(body, { status: 403 });

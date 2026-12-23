@@ -44,7 +44,6 @@ class Invoice(models.Model):
 
 class Person(models.Model):
     username = models.TextField(primary_key=True)
-    name = models.TextField()
     role = models.TextField()  # doctor, receptionist, patient
     patient = models.ForeignKey(Patient, models.CASCADE, null=True)  # whose own record it is
 

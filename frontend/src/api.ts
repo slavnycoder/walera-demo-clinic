@@ -36,7 +36,7 @@ async function call<T>(path: string, body?: object): Promise<T> {
   return JSON.parse(text);
 }
 
-export const issue = async (user: User, seconds = 600) =>
+export const issue = async (user: User, seconds?: number) =>
   (await call<{ token: string }>("token", { user, seconds })).token;
 
 export const getDemo = () => call<Demo>("demo");

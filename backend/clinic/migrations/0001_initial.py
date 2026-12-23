@@ -74,7 +74,6 @@ class Migration(migrations.Migration):
             name='Person',
             fields=[
                 ('username', models.TextField(primary_key=True, serialize=False)),
-                ('name', models.TextField()),
                 ('role', models.TextField()),
                 ('patient', models.ForeignKey(null=True, on_delete=django.db.models.deletion.CASCADE, to='clinic.patient')),
             ],

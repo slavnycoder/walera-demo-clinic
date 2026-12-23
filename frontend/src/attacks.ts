@@ -24,7 +24,7 @@ const open = (path: string, token: string, ...signals: AbortSignal[]) =>
   ask(`/sse/v1/${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }, ...signals);
 
 /** The verdict comes from the answer: if the door opens, it says so. */
-async function knock(path: string, whose: string, token: string, expected: number): Promise<Outcome> {
+async function knock(path: string, whose: string, token: string, expected: number, verdict = "Refused"): Promise<Outcome> {
   const response = await open(path, token);
   const request = `GET /sse/v1/${path} with ${whose} token`;
   if (response.ok) {
@@ -32,7 +32,7 @@ async function knock(path: string, whose: string, token: string, expected: numbe
     return { verdict: "It opened. The protection failed.", proof: `${request}: ${response.status}`, alarm: true };
   }
   const proof = `${request}: ${response.status} ${reasonOf(await response.text())}`.trim();
-  if (response.status === expected) return { verdict: "Refused", proof };
+  if (response.status === expected) return { verdict, proof };
   return { verdict: "Unexpected answer, this proves nothing", proof, alarm: true };
 }
 
@@ -41,8 +41,7 @@ export const BREAK: Attack = {
   name: "Break the permission check",
   async run(_, onDemo) {
     onDemo(await setDemo({ outage: true }));
-    const outcome = await knock("patients/1", "Anna's", await issue("patient"), 503);
-    return outcome.alarm ? outcome : { ...outcome, verdict: "Nobody new gets in" };
+    return knock("patients/1", "Anna's", await issue("patient"), 503, "Nobody new gets in");
   },
 };
 
@@ -95,9 +94,8 @@ export const ATTACKS: Attack[] = [
       }
       proof += `, then ${reason || "the end without a reason"}`;
       if (reason !== "auth_revoked") return { verdict: "Unexpected end, this proves nothing", proof, alarm: true };
-      const again = await knock("patients/1", "the same", token, 401);
-      proof += `\n${again.proof}`;
-      return again.alarm ? { ...again, proof } : { verdict: "Cut off when it expired", proof };
+      const again = await knock("patients/1", "the same", token, 401, "Cut off when it expired");
+      return { ...again, proof: `${proof}\n${again.proof}` };
     },
   },
   BREAK,

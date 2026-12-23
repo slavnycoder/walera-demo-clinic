@@ -13,10 +13,10 @@ NOTES = {
     2: {"author": "Dr. Erik Sommer", "text": "Asks to keep his employer out of this."},
 }
 PEOPLE = [
-    {"username": "doctor", "name": "Dr. Maria Lindt", "role": "doctor"},
-    {"username": "receptionist", "name": "Paul Brandt", "role": "receptionist"},
-    {"username": "patient", "name": "Anna Weber", "role": "patient", "patient_id": 1},
-    {"username": "outsider", "name": "Dr. Erik Sommer", "role": "doctor"},
+    {"username": "doctor", "role": "doctor"},
+    {"username": "receptionist", "role": "receptionist"},
+    {"username": "patient", "role": "patient", "patient_id": 1},
+    {"username": "outsider", "role": "doctor"},
 ]
 
 
