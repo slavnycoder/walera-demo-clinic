@@ -65,7 +65,7 @@ form [role="alert"] { width: 100%; }
 .tape h3 { display: flex; justify-content: space-between; }
 .tape h3 em { color: var(--ink); }
 .tape ol { position: relative; height: 170px; overflow: auto; font: 12px/1.7 var(--mono); }
-.tape summary { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
+.tape summary { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; outline-offset: -2px; }
 .tape summary span { color: var(--quiet); }
 .tape .refusal b { color: var(--alarm); }
 .tape .earlier > * { opacity: 0.55; }
