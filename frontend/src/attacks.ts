@@ -20,17 +20,16 @@ export interface Attack {
 const STOLEN_SECONDS = 8;
 const PATIENCE_MS = 25_000; // the token's life, two checks of the rights and a reserve
 
-function open(say: Say, path: string, token: string, signal: AbortSignal): Promise<Response> {
+function open(say: Say, path: string, token: string, signal?: AbortSignal): Promise<Response> {
   say("request", `GET /sse/v1/${path}`);
   return fetch(`/sse/v1/${path}`, { headers: { Authorization: `Bearer ${token}` }, signal, cache: "no-store" });
 }
 
 /** The verdict comes from the answer: if the door opens, it says so. */
 async function knock(say: Say, path: string, token: string, expected: number): Promise<void> {
-  const hangUp = new AbortController();
-  const response = await open(say, path, token, hangUp.signal);
+  const response = await open(say, path, token);
   if (response.ok) {
-    hangUp.abort();
+    void response.body?.cancel();
     say("alarm", `${response.status}: the stream opened. The protection failed.`);
     return;
   }
@@ -65,27 +64,32 @@ export const ATTACKS: Attack[] = [
     how: `The doctor's real token, ${STOLEN_SECONDS} seconds before it expires. Until then it works.`,
     async run(say) {
       const token = await issue("doctor", STOLEN_SECONDS);
-      const hangUp = new AbortController();
-      const response = await open(say, "patients/1", token, hangUp.signal);
+      const patience = AbortSignal.timeout(PATIENCE_MS);
+      const response = await open(say, "patients/1", token, patience);
       if (!response.ok || !response.body) {
         say("alarm", `${response.status}: the stream did not open, so this proves nothing.`);
         return;
       }
-      const timer = setTimeout(() => hangUp.abort(), PATIENCE_MS);
       const read = createFrameReader();
       const reader = response.body.getReader();
+      let reason = "";
       try {
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
-          for (const frame of read(value)) say(frame.event === "error" ? "answer" : "note", summarize(frame).title);
+          for (const frame of read(value)) {
+            if (frame.event === "error") reason = reasonOf(frame.data);
+            say(frame.event === "error" ? "answer" : "note", summarize(frame).title);
+          }
         }
       } catch (error) {
-        if (!hangUp.signal.aborted) throw error;
+        if (!patience.aborted) throw error;
         say("alarm", "The stream outlived its token. The protection failed.");
         return;
-      } finally {
-        clearTimeout(timer);
+      }
+      if (reason !== "auth_revoked") {
+        say("alarm", `The stream ended with ${reason || "no reason"}. Expected auth_revoked, so this proves nothing.`);
+        return;
       }
       await knock(say, "patients/1", token, 401);
     },

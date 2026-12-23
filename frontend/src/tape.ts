@@ -1,7 +1,7 @@
 /** Records what one person's connections receive, before anything on the page looks at it. */
-import { createFrameReader, type Frame } from "./frames.ts";
+import { createFrameReader, readable, type Frame } from "./frames.ts";
 
-const KEEP = 200;
+const KEEP = 20; // enough to fill the tape on the screen
 
 export interface Printed extends Frame {
   id: number;
@@ -17,17 +17,15 @@ export interface Tape {
 
 const isOpening = ({ event }: Frame) => event.startsWith("HTTP ");
 
-/** The frames since the last attempt to connect, its answer included. */
+/** The frames since the server last answered a request to connect, that answer included. */
 export function current(frames: readonly Printed[]): readonly Printed[] {
   return frames.slice(Math.max(0, frames.findLastIndex(isOpening)));
 }
 
-/** The newest frames, and always the opening and the snapshot of the connection they belong to. */
+/** Everything of the current connection, or the search would deny what did arrive. The limit is for what came before. */
 export function keep(frames: readonly Printed[], fresh: readonly Printed[]): readonly Printed[] {
   const all = [...frames, ...fresh];
-  const newest = all.slice(-KEEP);
-  const head = current(all).filter((frame) => isOpening(frame) || frame.event === "initial_data");
-  return [...head.filter((frame) => !newest.includes(frame)), ...newest];
+  return all.slice(Math.max(0, Math.min(all.findLastIndex(isOpening), all.length - KEEP)));
 }
 
 export function createTape(): Tape {
@@ -69,12 +67,19 @@ export function createTape(): Tape {
 
 /** How often the text occurs in what the current connection received, names of columns included. */
 export function count(frames: readonly Printed[], text: string): number {
-  // Both sides in the spelling of JSON.stringify, or "\u00e9" would hide an "é".
-  const needle = JSON.stringify(text.trim()).slice(1, -1).toLowerCase();
-  if (!needle) return 0;
-  return current(frames).reduce((sum, { data }) => sum + respell(data).toLowerCase().split(needle).length - 1, 0);
+  const typed = text.trim();
+  if (!typed) return 0;
+  // As typed for JSON copied from the tape, escaped for plain text with quotes or line breaks.
+  const needles = [typed, JSON.stringify(typed).slice(1, -1)].map(fold);
+  return current(frames).reduce((sum, { data }) => {
+    const spellings = [respell(data), readable(data)].map(fold);
+    return sum + Math.max(...spellings.flatMap((all) => needles.map((needle) => all.split(needle).length - 1)));
+  }, 0);
 }
 
+const fold = (text: string) => text.normalize().toLowerCase();
+
+/** In the spelling of JSON.stringify, or "\u00e9" would hide an "é". */
 function respell(data: string): string {
   try {
     return JSON.stringify(JSON.parse(data));

@@ -28,14 +28,33 @@ test("a frame that is not JSON is searched as it is", () => {
   assert.equal(count([{ id: 1, event: "tx", data: "{lymphoma", bytes: 1 }], "lymphoma"), 1);
 });
 
-test("the tape is bounded but keeps the snapshot of its connection", () => {
-  let frames: readonly Printed[] = [frame("HTTP 200"), frame("initial_data", { patients: [], notes: [] })];
-  for (let n = 0; n < 1000; n++) frames = keep(frames, [tx(`${n}`)]);
-  assert.equal(frames.length, 202);
-  assert.deepEqual(frames.slice(0, 2).map(({ event }) => event), ["HTTP 200", "initial_data"]);
+test("text copied from the tape is found, spaced as in JSON or as printed", () => {
+  const frames = [frame("HTTP 200"), frame("initial_data", { patients: [{ id: 1, diagnosis: "lymphoma" }] })];
+  for (const needle of ['"diagnosis"', '"lymphoma"', '"diagnosis":"lymphoma"', '"diagnosis": "lymphoma"']) {
+    assert.equal(count(frames, needle), 1, needle);
+  }
+});
+
+test("an accent is found whether it is a character of its own or not", () => {
+  assert.equal(count([frame("HTTP 200"), tx("Rene\u0301")], "Ren\u00e9"), 1);
+});
+
+test("nothing of the current connection is forgotten", () => {
+  let frames: readonly Printed[] = [frame("HTTP 200"), frame("initial_data", { patients: [], notes: [] }), tx("lymphoma")];
+  for (let n = 1; n < 1000; n++) frames = keep(frames, [tx(`${n}`)]);
+  assert.equal(count(frames, "text"), 1000);
+  assert.equal(count(frames, "lymphoma"), 1);
   assert.deepEqual([...sentTables(frames)], ["patients", "notes"]);
-  assert.equal(count(frames, "999"), 1);
-  assert.equal(count(frames, "text"), 200);
+});
+
+test("earlier connections are kept only to fill the tape", () => {
+  let frames: readonly Printed[] = [];
+  for (let connection = 0; connection < 50; connection++) {
+    frames = keep(frames, [frame("HTTP 200")]);
+    assert.equal(frames.length, connection === 0 ? 1 : 20);
+    for (let n = 0; n < 30; n++) frames = keep(frames, [tx(`${n}`)]);
+    assert.equal(frames.length, 31);
+  }
 });
 
 test("no tables were sent to a connection that was refused", () => {

@@ -5,7 +5,7 @@
   "scripts": {
     "build": "tsc && vite build",
     "typecheck": "tsc",
-    "test": "node --experimental-strip-types --test \"test/*.test.ts\""
+    "test": "node --no-warnings --experimental-strip-types --test \"test/*.test.ts\""
   },
   "dependencies": {
     "@walera/client": "0.1.0",
