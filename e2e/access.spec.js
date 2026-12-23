@@ -68,7 +68,7 @@ test("a doctor taken off the case loses the chart, and gets it back", async ({ p
   const stream = await listen("doctor");
   await care(page).uncheck();
   await expect(status(page, "Doctor")).toHaveText("refused: 403");
-  await expect(panel(page, "Doctor")).toContainText("Nothing was sent.");
+  await expect(panel(page, "Doctor")).toContainText("Refused: nothing is sent.");
   await expect(chart(page, "Doctor")).toHaveCount(0);
   await expect.poll(() => stream.ended).toBe(true);
   expect(stream.text).toContain('{"reason":"auth_revoked"}');

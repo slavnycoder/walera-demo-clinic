@@ -49,7 +49,7 @@ function describe({ state, reason, httpStatus }: Status): string {
 function ChartView({ chart: { status, tables, frames } }: { chart: Chart }) {
   const patient = tables.patients.get("1");
   if (!patient) {
-    return <p className="nothing">{status.state === "stopped" ? "Nothing was sent." : "Connecting…"}</p>;
+    return <p className="nothing">{status.state === "stopped" ? "Refused: nothing is sent." : "Connecting…"}</p>;
   }
   // A table that was not sent is told by the data, not by who is looking.
   const sent = sentTables(frames);

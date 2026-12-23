@@ -5,7 +5,7 @@ import { useChart, useVisible } from "./chart.ts";
 import { Panel, type Person } from "./Panel.tsx";
 
 const DOCTOR: Person = {
-  user: "doctor", title: "Doctor", name: "Dr. Maria Lindt, treats this patient",
+  user: "doctor", title: "Doctor", name: "Dr. Maria Lindt, this ward",
   writes: [{ column: "patients.diagnosis", label: "New diagnosis" }, { column: "notes.text", label: "New note" }],
 };
 const RECEPTIONIST: Person = {
@@ -92,7 +92,7 @@ export function App() {
     <>
       <header className="desk">
         <h1>One chart, four people</h1>
-        <p>Each column is a stream of its own with a token of its own. What a person may not see is not hidden here: it never arrives.</p>
+        <p>Each column has its own stream and its own token. What a person may not see is not hidden here: it is not in the stream.</p>
         <div className="switches">
           <label>
             <input type="checkbox" checked={demo?.care ?? true} disabled={!demo || sending || outage > 0}

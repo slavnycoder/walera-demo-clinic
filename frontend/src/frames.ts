@@ -37,7 +37,7 @@ export interface Summary {
   rows?: Record<string, number>;
 }
 
-/** Never throws: the paper prints also what it does not understand. */
+/** Never throws: the tape prints also what it does not understand. */
 export function summarize({ event, data }: Frame): Summary {
   try {
     const body = JSON.parse(data);
