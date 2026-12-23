@@ -10,14 +10,16 @@ export interface Demo {
   outage: number;
 }
 
-async function call<T>(path: string, body?: object, token?: string): Promise<T> {
+async function call<T>(path: string, body?: object): Promise<T> {
   const response = await fetch(`/api/${path}`, {
     method: body ? "POST" : "GET",
-    headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
+    headers: { "Content-Type": "application/json" },
     body: body && JSON.stringify(body),
+  }).catch(() => {
+    throw new Error("The demo does not answer. Is it still running?");
   });
   const text = await response.text();
-  if (!response.ok) throw new Error(`${response.status} ${reasonOf(text)}`.trim());
+  if (!response.ok) throw new Error(`The demo's server failed (${`${response.status} ${reasonOf(text)}`.trim()}). Try again in a moment.`);
   return JSON.parse(text);
 }
 
@@ -26,10 +28,5 @@ export const issue = async (user: User, seconds = 600) =>
 
 export const getDemo = () => call<Demo>("demo");
 
-export const setDemo = (change: { care?: boolean; consent?: boolean; outage?: true; reset?: true }) =>
-  call<Demo>("demo", change);
-
-export type Column = "patients.diagnosis" | "patients.room" | "notes.text";
-
-export const write = async (user: User, column: Column, value: string) =>
-  call("patients/1", { column, value }, await issue(user));
+export type Change = { care?: boolean; consent?: boolean; outage?: true; reset?: true };
+export const setDemo = (change: Change) => call<Demo>("demo", change);

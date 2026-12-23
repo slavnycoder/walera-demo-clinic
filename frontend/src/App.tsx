@@ -1,36 +1,26 @@
-import { useEffect, useRef, useState } from "react";
-import { getDemo, setDemo as send, type Demo } from "./api.ts";
-import { ATTACKS, type Attack, type Line } from "./attacks.ts";
-import { useChart, useVisible } from "./chart.ts";
-import { Panel, type Person } from "./Panel.tsx";
-
-const DOCTOR: Person = {
-  user: "doctor", title: "Doctor", name: "Dr. Maria Lindt, this ward",
-  writes: [{ column: "patients.diagnosis", label: "New diagnosis" }, { column: "notes.text", label: "New note" }],
-};
-const RECEPTIONIST: Person = {
-  user: "receptionist", title: "Receptionist", name: "Paul Brandt, front desk",
-  writes: [{ column: "patients.room", label: "Move to room" }],
-};
-const PATIENT: Person = { user: "patient", title: "Patient", name: "Anna Weber, her own chart", writes: [] };
-const OUTSIDER: Person = {
-  user: "outsider", title: "Doctor, another ward", name: "Dr. Erik Sommer, signed in, not on this case", writes: [],
-};
+import { useEffect, useState } from "react";
+import { getDemo, setDemo as send, type Change, type Demo } from "./api.ts";
+import { ATTACKS, BREAK, type Attack, type Outcome } from "./attacks.ts";
+import { Received } from "./Received.tsx";
+import { useRecord, useVisible } from "./record.ts";
+import { RecordTable } from "./RecordTable.tsx";
 
 export function App() {
   const [demo, setDemo] = useState<Demo>();
   const [retry, setRetry] = useState(0);
-  const [needle, setNeedle] = useState("");
-  const [running, setRunning] = useState<Attack>();
-  const [lines, setLines] = useState<Line[]>([]);
+  const [running, setRunning] = useState(false);
+  const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
   const [error, setError] = useState("");
   const [sending, setSending] = useState(false); // two quick clicks must reach the server in order
-  const log = useRef<HTMLDivElement>(null);
+  const outage = demo?.outage ?? 0;
+  const down = outage > 0;
   const visible = useVisible();
-  const doctor = useChart("doctor", visible, retry);
-  const receptionist = useChart("receptionist", visible, retry);
-  const patient = useChart("patient", visible, retry);
-  const outsider = useChart("outsider", visible, retry);
+  const records = {
+    doctor: useRecord("doctor", visible, down, retry),
+    receptionist: useRecord("receptionist", visible, down, retry),
+    patient: useRecord("patient", visible, down, retry),
+    outsider: useRecord("outsider", visible, down, retry),
+  };
 
   const fail = (reason: unknown) => setError((reason as Error).message);
   const load = async () => {
@@ -38,107 +28,72 @@ export function App() {
     setError("");
   };
   useEffect(() => {
-    if (visible) load().catch(fail); // another tab may have changed it
-  }, [visible]);
+    if (visible) load().catch(fail);
+  }, [visible, records.doctor.status.state, records.patient.status.state]); // another tab may have changed the rights
 
-  const outage = demo?.outage ?? 0;
   useEffect(() => {
     if (!demo?.outage) return;
-    const timer = setTimeout(() => {
-      setDemo({ ...demo, outage: demo.outage - 1 });
-      if (demo.outage === 1) setRetry((n) => n + 1);
-    }, 1000);
+    const timer = setTimeout(() => setDemo({ ...demo, outage: demo.outage - 1 }), 1000);
     return () => clearTimeout(timer);
   }, [demo]);
 
-  useEffect(() => {
-    log.current!.scrollTop = log.current!.scrollHeight; // the verdict comes last
-  }, [lines]);
-
-  async function flip(change: { care?: boolean; consent?: boolean; reset?: true }) {
-    if (!demo) return;
-    setDemo({ ...demo, ...change }); // the box must not jump back until the answer comes
+  async function flip(change: Change) {
     setSending(true);
     try {
       setDemo(await send(change));
       setError("");
     } catch (reason) {
-      await load().catch(() => setDemo(demo)); // the server may have done it all the same
+      await load().catch(() => {}); // the server may have done it all the same
       fail(reason);
     }
     if (change.care || change.reset) setRetry((n) => n + 1); // a refused client does not try again by itself
     setSending(false);
   }
 
-  async function attack(next: Attack) {
-    const say = (kind: Line["kind"], text: string) => setLines((all) => [...all, { kind, text }]);
-    setRunning(next);
-    setLines([]);
+  async function attack({ name, run }: Attack) {
+    const say = (outcome: Outcome) => setOutcomes((all) => ({ ...all, [name]: outcome }));
+    setRunning(true);
+    say({ verdict: "Asking", proof: "" });
     try {
-      await next.run(say, setDemo);
+      say(await run(say, setDemo));
     } catch (reason) {
-      say("alarm", `${(reason as Error).message}. Try again.`);
+      say({ verdict: "No answer, this proves nothing", proof: (reason as Error).message, alarm: true });
     }
-    setRunning(undefined);
+    setRunning(false);
   }
 
-  const secrets = [
-    ["Diagnosis", doctor.tables.patients.get("1")?.diagnosis],
-    ["Insurance no.", receptionist.tables.patients.get("1")?.insurance_no],
-    ["Doctor's note", [...doctor.tables.notes.values()].at(-1)?.text],
-  ] as const;
-
   return (
-    <>
-      <header className="desk">
-        <h1>One chart, four people</h1>
-        <p>Each column has its own stream and its own token. What a person may not see is not hidden here: it is not in the stream.</p>
-        <div className="switches">
-          <label>
-            <input type="checkbox" checked={demo?.care ?? true} disabled={!demo || sending || outage > 0}
-              onChange={(event) => flip({ care: event.target.checked })} />
-            Doctor on the case
-          </label>
-          <label>
-            <input type="checkbox" checked={demo?.consent ?? false} disabled={!demo || sending || outage > 0}
-              onChange={(event) => flip({ consent: event.target.checked })} />
-            Diagnosis open to the patient
-          </label>
-          <button type="button" disabled={!demo || sending} onClick={() => flip({ reset: true })}>Reset</button>
-          {error && <span role="alert">{error}</span>}
-        </div>
-        <div className="search">
-          <input type="search" aria-label="Find in received data" placeholder="Find in received data" value={needle}
-            onChange={(event) => setNeedle(event.target.value)} />
-          {secrets.map(([label, value]) => (
-            <button key={label} type="button" disabled={!value} onClick={() => setNeedle(value!)}>{label}</button>
-          ))}
-        </div>
-      </header>
-
-      <main>
-        <Panel person={DOCTOR} chart={doctor} needle={needle} />
-        <Panel person={RECEPTIONIST} chart={receptionist} needle={needle} />
-        <Panel person={PATIENT} chart={patient} needle={needle} />
-        <Panel person={OUTSIDER} chart={outsider} needle={needle} />
-      </main>
-
-      <section className="attacks" aria-label="Try to break in">
-        <h2>Try to break in</h2>
-        <ol>
-          {ATTACKS.map((each) => (
-            <li key={each.name}>
-              <button type="button" disabled={!!running || outage > 0} onClick={() => attack(each)}>{each.name}</button>
-              <p>{each.how}</p>
-            </li>
-          ))}
-        </ol>
-        <div ref={log} role="log" aria-label="What happened">
-          {outage > 0 && <p className="alarm">Permission check down, {outage} s left</p>}
-          {lines.map(({ kind, text }, index) => <p key={index} className={kind}>{text}</p>)}
-          {lines.length === 0 && !outage && <p className="note">Real requests, real answers. Pick one.</p>}
-        </div>
-      </section>
-    </>
+    <main>
+      <h1>Four people open the same patient record</h1>
+      <p className="lead">Each gets only their part. The rest is not hidden on this page: the server does not send it to that person.</p>
+      <div className="scroll">
+        <RecordTable records={records} demo={demo} busy={sending} flip={flip} />
+      </div>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="below">
+        <Received records={records} />
+        <section aria-labelledby="attacks">
+          <h2 id="attacks">Try to get what isn't yours</h2>
+          <ul className="tries">
+            {ATTACKS.map((each) => {
+              const outcome = outcomes[each.name];
+              const breaking = down && each === BREAK;
+              return (
+                <li key={each.name}>
+                  <div>
+                    <button type="button" className="link" disabled={running || down} onClick={() => attack(each)}>{each.name}</button>
+                    <small>{outcome?.proof}</small>
+                  </div>
+                  <div className={outcome?.alarm ? "verdict alarm" : "verdict"}>
+                    <span role="status">{outcome?.verdict ?? (breaking && "The check is down")}</span>
+                    {breaking && <small>{outage} s left</small>}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      </div>
+    </main>
   );
 }

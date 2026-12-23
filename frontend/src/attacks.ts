@@ -1,74 +1,80 @@
-/** Six attempts to get what is not yours. Plain requests to the same Walera the charts use. */
+/** Six attempts to get what is not yours. Plain requests to the same Walera the table uses. */
 import { issue, setDemo, type Demo } from "./api.ts";
 import { forge } from "./forge.ts";
-import { createFrameReader, summarize } from "./frames.ts";
+import { createFrameReader } from "./frames.ts";
 import { reasonOf } from "./tape.ts";
 
-export interface Line {
-  kind: "request" | "answer" | "note" | "alarm";
-  text: string;
+export interface Outcome {
+  verdict: string;
+  /** The request and the answer. */
+  proof: string;
+  /** The door opened, or the answer proves nothing. */
+  alarm?: true;
 }
-
-type Say = (kind: Line["kind"], text: string) => void;
 
 export interface Attack {
   name: string;
-  how: string;
-  run(say: Say, onDemo: (demo: Demo) => void): Promise<void>;
+  run(say: (soFar: Outcome) => void, onDemo: (demo: Demo) => void): Promise<Outcome>;
 }
 
 const STOLEN_SECONDS = 8;
 const PATIENCE_MS = 25_000; // the token's life, two checks of the rights and a reserve
 
-function open(say: Say, path: string, token: string, signal?: AbortSignal): Promise<Response> {
-  say("request", `GET /sse/v1/${path}`);
-  return fetch(`/sse/v1/${path}`, { headers: { Authorization: `Bearer ${token}` }, signal, cache: "no-store" });
-}
+const open = (path: string, token: string, signal?: AbortSignal) =>
+  fetch(`/sse/v1/${path}`, { headers: { Authorization: `Bearer ${token}` }, signal, cache: "no-store" });
 
 /** The verdict comes from the answer: if the door opens, it says so. */
-async function knock(say: Say, path: string, token: string, expected: number): Promise<void> {
-  const response = await open(say, path, token);
+async function knock(path: string, whose: string, token: string, expected: number): Promise<Outcome> {
+  const response = await open(path, token);
+  const request = `GET /sse/v1/${path} with ${whose} token`;
   if (response.ok) {
     void response.body?.cancel();
-    say("alarm", `${response.status}: the stream opened. The protection failed.`);
-    return;
+    return { verdict: "It opened. The protection failed.", proof: `${request}: ${response.status}`, alarm: true };
   }
-  const answer = `${response.status}: ${reasonOf(await response.text()) || "no reason given"}`;
-  if (response.status === expected) say("answer", answer);
-  else say("alarm", `${answer}. Expected ${expected}, so this proves nothing.`);
+  const proof = `${request}: ${response.status} ${reasonOf(await response.text())}`.trim();
+  if (response.status === expected) return { verdict: "Refused", proof };
+  return { verdict: "Unexpected answer, this proves nothing", proof, alarm: true };
 }
+
+/** For 30 seconds Django cannot answer who may see what. */
+export const BREAK: Attack = {
+  name: "Break the permission check",
+  async run(_, onDemo) {
+    onDemo(await setDemo({ outage: true }));
+    const outcome = await knock("patients/1", "Anna's", await issue("patient"), 503);
+    return outcome.alarm ? outcome : { ...outcome, verdict: "Nobody new gets in" };
+  },
+};
 
 export const ATTACKS: Attack[] = [
   {
-    name: "Open another patient's chart",
-    how: "Anna's own valid token, but the address of patient 2.",
-    run: async (say) => knock(say, "patients/2", await issue("patient"), 403),
+    name: "Open another patient's record",
+    run: async () => knock("patients/2", "Anna's", await issue("patient"), 403),
   },
   {
-    name: "Listen to all patients",
-    how: "The doctor's token and the stream of the whole table.",
-    run: async (say) => knock(say, "patients/all", await issue("doctor"), 403),
+    name: "Listen to all patients at once",
+    run: async () => knock("patients/all", "Dr. Lindt's", await issue("doctor"), 403),
   },
   {
-    name: "Go around the chart",
-    how: "The receptionist asks for a doctor's note directly, by its table.",
-    run: async (say) => knock(say, "notes/1", await issue("receptionist"), 403),
+    name: "Ask for the doctor's note directly",
+    run: async () => knock("notes/1", "the front desk's", await issue("receptionist"), 403),
   },
   {
-    name: "Forge a token",
-    how: "Anna's token with the name changed to “doctor”. The signature no longer fits.",
-    run: async (say) => knock(say, "patients/1", forge(await issue("patient"), "doctor"), 401),
+    name: "Change the name in the token",
+    run: async () => knock("patients/1", "Anna's altered", forge(await issue("patient"), "doctor"), 401),
   },
   {
-    name: "Steal a token",
-    how: `The doctor's real token, ${STOLEN_SECONDS} seconds before it expires. Until then it works.`,
+    name: "Use a stolen token",
     async run(say) {
+      const expires = Date.now() + STOLEN_SECONDS * 1000;
       const token = await issue("doctor", STOLEN_SECONDS);
       const patience = AbortSignal.timeout(PATIENCE_MS);
-      const response = await open(say, "patients/1", token, patience);
+      const response = await open("patients/1", token, patience);
+      let proof = `GET /sse/v1/patients/1 with Dr. Lindt's token: ${response.status}`;
       if (!response.ok || !response.body) {
-        say("alarm", `${response.status}: the stream did not open, so this proves nothing.`);
-        return;
+        proof = `${proof} ${reasonOf(await response.text())}`.trim();
+        if (response.status === 403) return { verdict: "Refused. First put Dr. Lindt back on the case", proof };
+        return { verdict: "Unexpected answer, this proves nothing", proof, alarm: true };
       }
       const read = createFrameReader();
       const reader = response.body.getReader();
@@ -77,28 +83,22 @@ export const ATTACKS: Attack[] = [
         for (;;) {
           const { done, value } = await reader.read();
           if (done) break;
-          for (const frame of read(value)) {
-            if (frame.event === "error") reason = reasonOf(frame.data);
-            say(frame.event === "error" ? "answer" : "note", summarize(frame).title);
+          for (const { event, data } of read(value)) {
+            if (event === "error") reason = reasonOf(data);
+            else if (Date.now() < expires) say({ verdict: `It works, for ${STOLEN_SECONDS} seconds`, proof });
+            else say({ verdict: "Expired, the next check is due", proof });
           }
         }
       } catch (error) {
         if (!patience.aborted) throw error;
-        say("alarm", "The stream outlived its token. The protection failed.");
-        return;
+        return { verdict: "It outlived the token. The protection failed.", proof, alarm: true };
       }
-      if (reason === "auth_revoked") await knock(say, "patients/1", token, 401);
-      else say("alarm", `The stream ended with ${reason || "no reason"}. Expected auth_revoked, so this proves nothing.`);
+      proof += `, then ${reason || "the end without a reason"}`;
+      if (reason !== "auth_revoked") return { verdict: "Unexpected end, this proves nothing", proof, alarm: true };
+      const again = await knock("patients/1", "the same", token, 401);
+      proof += `\n${again.proof}`;
+      return again.alarm ? { ...again, proof } : { verdict: "Cut off when it expired", proof };
     },
   },
-  {
-    name: "Break the permission check",
-    how: "For 30 seconds Django cannot answer who may see what. Nobody new gets in, and the open charts close.",
-    async run(say, onDemo) {
-      onDemo(await setDemo({ outage: true }));
-      say("note", "The permission check is down.");
-      await knock(say, "patients/1", await issue("patient"), 503);
-      say("note", "Watch the charts above: after four failed checks Walera closes them, within 20 seconds.");
-    },
-  },
+  BREAK,
 ];
