@@ -1,19 +1,11 @@
 {
 	admin off
-	auto_https off
 	grace_period 1s # an open page would hold up "docker compose stop"
-	log {
-		format filter {
-			request>headers delete # the tokens are among them
-		}
-	}
 }
 
 :8082 {
 	reverse_proxy /api/* backend:8000
-	reverse_proxy /sse/* walera:8080 {
-		flush_interval -1
-	}
+	reverse_proxy /sse/* walera:8080
 	root * /srv
 	file_server
 }

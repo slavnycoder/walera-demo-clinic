@@ -41,7 +41,6 @@ export function Panel({ person, chart, needle }: { person: Person; chart: Chart;
 }
 
 function describe({ state, reason, httpStatus }: Status): string {
-  if (state === "live") return "live";
   if (state === "stopped") return `refused: ${httpStatus ?? reason}`;
   const why = httpStatus ?? reason;
   return why ? `${state}: ${why}` : state;

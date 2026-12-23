@@ -4,19 +4,20 @@ import { createStore, type Store, type StoreSnapshot } from "@walera/client";
 import { issue, type User } from "./api.ts";
 import { createTape, type Printed, type Tape } from "./tape.ts";
 
+type Id = number | string; // changes bring a bigint as text, the snapshot as a number
+
 /** Optional: columns that not everybody receives. */
-export interface Tables {
-  patients: { id: number; name: string; room: string; diagnosis?: string; insurance_no?: string };
-  vitals: { id: number; pulse: number; spo2: number; systolic: number; diastolic: number };
-  prescriptions: { id: number; drug: string; dose: string; given: boolean };
-  notes: { id: number; author: string; text: string };
-  invoices: { id: number; title: string; amount: string; paid: boolean };
+interface Tables {
+  patients: { id: Id; name: string; room: string; diagnosis?: string; insurance_no?: string };
+  vitals: { id: Id; pulse: number; spo2: number; systolic: number; diastolic: number };
+  prescriptions: { id: Id; drug: string; dose: string; given: boolean };
+  notes: { id: Id; author: string; text: string };
+  invoices: { id: Id; title: string; amount: string; paid: boolean };
 }
 
 export type Chart = StoreSnapshot<Tables> & { frames: readonly Printed[] };
 
-const row = { parse: { id: Number } }; // changes bring a bigint as text, the snapshot as a number
-const TABLES = { patients: row, vitals: row, prescriptions: row, notes: row, invoices: row };
+const TABLES = { patients: {}, vitals: {}, prescriptions: {}, notes: {}, invoices: {} };
 
 const NOTHING: StoreSnapshot<Tables> = {
   status: { state: "connecting" },
@@ -45,7 +46,7 @@ export function useChart(user: User, visible: boolean, retry: number): Chart {
   }, [user, visible]);
 
   useEffect(() => {
-    if (retry > 0 && open && open.store.getSnapshot().status.state !== "live") open.store.refresh();
+    if (open && open.store.status.state !== "live") open.store.refresh();
   }, [retry]);
 
   const snapshot = useSyncExternalStore(open?.store.subscribe ?? idle, open?.store.getSnapshot ?? (() => NOTHING));

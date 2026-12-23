@@ -55,10 +55,9 @@ export function App() {
     log.current!.scrollTop = log.current!.scrollHeight; // the verdict comes last
   }, [lines]);
 
-  async function flip(change: Parameters<typeof send>[0]) {
+  async function flip(change: { care?: boolean; consent?: boolean; reset?: true }) {
     if (!demo) return;
-    const { reset, outage: _, ...boxes } = change;
-    setDemo({ ...demo, ...boxes }); // the box must not jump back until the answer comes
+    setDemo({ ...demo, ...change }); // the box must not jump back until the answer comes
     setSending(true);
     try {
       setDemo(await send(change));
@@ -67,7 +66,7 @@ export function App() {
       await load().catch(() => setDemo(demo)); // the server may have done it all the same
       fail(reason);
     }
-    if (change.care || reset) setRetry((n) => n + 1); // a refused client does not try again by itself
+    if (change.care || change.reset) setRetry((n) => n + 1); // a refused client does not try again by itself
     setSending(false);
   }
 

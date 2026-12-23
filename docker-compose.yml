@@ -63,13 +63,12 @@ services:
     restart: unless-stopped
     ports:
       - "127.0.0.1:${PORT:-8082}:8082"
-    healthcheck: # the page is worth nothing without the two behind it
+    healthcheck:
       <<: *health
-      test: wget -qO /dev/null http://127.0.0.1:8082/api/demo && wget -qO /dev/null http://walera:8080/healthz
+      test: wget -qO /dev/null http://127.0.0.1:8082/api/demo
     depends_on:
       backend: { condition: service_healthy }
       walera: { condition: service_healthy }
-      monitors: { condition: service_started }
 
   backend-test:
     <<: *backend
