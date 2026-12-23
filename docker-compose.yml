@@ -24,6 +24,40 @@ services:
       <<: *health
       test: pg_isready -h 127.0.0.1 -U postgres -d clinic # over TCP: ready only after roles.sql
 
+  migrate:
+    <<: *backend
+    command: sh -c "python manage.py migrate --noinput && python manage.py seed"
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  backend:
+    <<: *backend
+    healthcheck:
+      <<: *health
+      test: python -c "import urllib.request as web; web.urlopen('http://127.0.0.1:8000/api/demo')"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  monitors:
+    <<: *backend
+    command: python manage.py run_monitors
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  walera:
+    image: ghcr.io/slavnycoder/walera:5.0.0
+    restart: unless-stopped
+    environment:
+      WALERA_DATABASE_URL: postgres://walera:walera@postgres:5432/clinic?sslmode=disable
+      WALERA_AUTH_URL: http://backend:8000
+      WALERA_AUTH_ALLOW_PLAINTEXT: "1" # inside the Docker network
+    healthcheck:
+      <<: *health
+      test: ["CMD", "/cdc-sse", "--healthcheck"] # it streams from Postgres
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   backend-test:
     <<: *backend
     build: { context: ./backend, target: test }

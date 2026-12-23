@@ -1,6 +1,7 @@
 from datetime import timedelta
 
 import pytest
+from django.db import connection
 from django.utils import timezone
 
 from clinic import tokens
@@ -100,3 +101,14 @@ def test_during_an_outage_nobody_gets_an_answer() -> None:
     assert ask("doctor", "patients:1")[0] == 503
     Outage.objects.update(until=timezone.now())
     assert ask("doctor", "patients:1")[0] == 200
+
+
+def test_amounts_are_text_as_walera_sends_them() -> None:
+    assert ask("patient", "patients:1")[1]["initial_data"]["invoices"][0]["amount"] == "840.00"
+
+
+def test_walera_gets_the_chart_tables_only() -> None:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT tablename FROM pg_publication_tables WHERE pubname = 'walera_pub'")
+        tables = {table for table, in cursor.fetchall()}
+    assert tables == {"patients", "vitals", "prescriptions", "notes", "invoices"}
