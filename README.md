@@ -4,7 +4,7 @@ A doctor, a receptionist, the patient and a doctor from another ward open the sa
 patient's chart. Each asks [Walera](https://github.com/slavnycoder/walera) for a live stream
 with a token of their own. Three get a stream, cut down to what this person may see; the
 doctor from another ward is refused. What a person may not see is not hidden on the page: it is
-never sent to the browser. Look for it yourself, or try to break in.
+never sent in that person's stream. Look for it yourself, or try to break in.
 
 ![A search finds the diagnosis only in the doctor's data. Then the doctor is taken off the case: the doctor's column empties, the others go on](docs/revoked.gif)
 
