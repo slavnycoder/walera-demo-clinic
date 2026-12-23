@@ -2,9 +2,9 @@
 
 A doctor, a receptionist, the patient and a doctor from another ward open the same
 patient's chart. Each asks [Walera](https://github.com/slavnycoder/walera) for a live stream
-with a token of their own. Three get one, cut down to what this person may see; the doctor
-from another ward is refused. What a person may not see is not hidden on the page: it is
-never sent. Look for it yourself, or try to break in.
+with a token of their own. Three get a stream, cut down to what this person may see; the
+doctor from another ward is refused. What a person may not see is not hidden on the page: it is
+never sent to the browser. Look for it yourself, or try to break in.
 
 ![A search finds the diagnosis only in the doctor's data. Then the doctor is taken off the case: the doctor's column empties, the others go on](docs/revoked.gif)
 
@@ -21,8 +21,8 @@ docker compose up
 The first start downloads and builds the images. Then open <http://localhost:8082>.
 
 - Stop: Ctrl+C, or `docker compose down`. The data stays.
-- Start over: the button "Reset", or `docker compose down -v`, which deletes the database.
-- Another port: `PORT=9000 docker compose up`.
+- Start over: the button "Reset", or `docker compose down -v`.
+- Another port: write `PORT=9000` into a file `.env` in this directory, and start again.
 
 The demo gives a token to anyone who asks, so it listens only on your own machine. Keep it
 that way. The patients are made up.
@@ -33,24 +33,23 @@ that way. The patients are made up.
   received frames, not the text of the page: everything since the snapshot that opened the
   current connection. "not sent" in a chart means that the column or the table did not
   arrive.
-- **Read a frame.** Click one in the list to see its JSON. The list stands still until you
-  close it; the chart goes on.
+- **Read a frame.** Click one in the list to see its JSON.
 - **Take the doctor off the case.** Untick "Doctor on the case". At the next check, within
-  about 6 seconds, the open stream ends with `auth_revoked`, a new one is refused, and the
-  doctor's chart is empty. The frames of the earlier connection stay in the list, dimmed, and
-  the diagnosis is still in them: it was received while that was allowed. The search leaves
-  them out.
-- **Open the diagnosis to the patient.** Tick the box. The stream ends with `grants_changed`,
-  and the client opens a new one, whose snapshot has the diagnosis.
+  about 6 seconds, the open stream ends with `auth_revoked`. A moment later the page asks for
+  a new one, is refused, and empties the chart: up to about 8 seconds in all. The last
+  frames of the earlier connection stay in the list, dimmed, with the diagnosis still in
+  them. The search leaves them out.
+- **Open the diagnosis to the patient.** Tick "Diagnosis open to the patient". The stream
+  ends with `grants_changed`, and the client opens a new one, whose snapshot has the
+  diagnosis.
 - **Do not trust the page.** "Copy as curl" gives you the same request for a terminal, with a
   token that is valid for 10 minutes.
-- **Write past the page.** The charts follow whoever writes. After this command the
-  receptionist and the patient see both invoices paid; the doctor's chart still says "not
-  sent":
+- **Write past the page.** The charts follow whoever writes. Run this in a second terminal, in
+  the same directory. The receptionist and the patient then see both invoices paid; the
+  doctor's chart still says "not sent".
 
   ```bash
-  docker compose exec postgres psql -U app -d clinic -c \
-    "UPDATE invoices SET paid = true WHERE patient_id = 1"
+  docker compose exec postgres psql -U app -d clinic -c "UPDATE invoices SET paid = true WHERE patient_id = 1"
   ```
 
 - **Break in.** Six attempts. The page sends real requests and shows the real answers:
@@ -74,7 +73,8 @@ browser ─── POST /api/… ───► Django ─────────�
    └─────────── SSE ───────── Walera ◄──────────────────────────┘
 ```
 
-Not drawn: Caddy, which serves the page and passes the browser's requests on.
+"monitors" is a small process that plays the bedside monitors: it writes new values every
+second. Not drawn: Caddy, which serves the page and passes the browser's requests on.
 
 Walera knows no roles. It passes the token to Django and gets back a list of tables and
 columns, and the snapshot. It sends the snapshot as it is, and cuts every later change down
@@ -96,19 +96,26 @@ the page [`@walera/client`](https://www.npmjs.com/package/@walera/client).
 
 ## What Walera does not promise
 
-- **Rights are per table and column, not per row.** "Only some of the notes" needs a table
-  of its own.
+- **Walera itself sees everything in the published tables.** It cuts the columns after it
+  has read them, and the tokens and snapshots pass through it. Protect it and its database
+  password like the database, and publish only the tables you need.
+- **Inside a chart, rights are per table and column, not per row.** Who may open which chart
+  is your backend's decision. But "only some of the notes" needs a table of its own.
 - **Walera does not check whose child row it is.** A stream gets every row of the allowed
-  tables that changed in the same transaction as its patient. Here the trigger also touches
-  the patient of every child row, so a transaction that mixes two patients is not sent: it
-  ends the streams of both with `multi_root`.
-- **Revoking is not instant.** It takes up to the TTL (here 4 seconds), one and a half for a
-  stream's first check. If the backend does not answer the check, up to about 21 seconds
-  more.
+  tables that changed in the same transaction as its patient. Here the trigger touches the
+  patient of every child row, so a transaction that mixes two patients ends the streams of
+  both with `multi_root`.
+- **Revoking is not instant.** It takes up to 4 seconds here (the TTL), and up to 6 for the
+  first check of a stream. If the backend does not answer the check, it takes up to about 21
+  seconds more.
+- **"live" can be out of date.** If only Walera loses its connection to PostgreSQL, open
+  streams stay open and silent: the chart still says "live" and shows old values. When the
+  connection is back, the streams end with `replication_gap`, and the client takes a new
+  snapshot.
 - **The snapshot is yours.** Walera filters the changes, not `initial_data`: a column too
   many there reaches the browser. Here one list of columns makes both.
-- **That something changed is visible.** The receptionist gets the `patients` row every
-  second, because the pulse changed. Not the pulse, but the fact.
+- **A person can see that something changed, but not what.** The receptionist gets the
+  `patients` row every second, because the pulse changed, but never the pulse.
 - **What was received stays received.** Revoking ends the stream; it does not empty anyone's
   memory.
 
@@ -122,11 +129,10 @@ login, and Walera asks your backend over HTTPS.
 
 | Command | What it does |
 | --- | --- |
-| `make up`, `make down` | build and start in the background; stop |
-| `make reset` | stop and delete the data |
-| `make logs`, `make psql` | follow the logs; open `psql` |
 | `make test` | all tests: `test-backend` (pytest in Docker), `test-frontend`, `test-e2e` (Playwright, against the running demo; it resets the data) |
 | `make record` | make the picture of this page again; needs `ffmpeg` |
+
+`make up`, `down`, `reset`, `logs` and `psql` are short names for the compose commands.
 
 Node.js 22.6+ is needed only for the frontend and browser tests and for `make record`.
 
