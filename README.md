@@ -21,8 +21,10 @@ docker compose up
 The first start downloads and builds the images. Then open <http://localhost:8082>.
 
 - Stop: Ctrl+C, or `docker compose down`. The data stays.
-- Start over: the button "Reset", or `docker compose down -v`.
+- Start over: the button "Reset the demo", or `docker compose down -v`.
 - Another port: write `PORT=9000` into a file `.env` in this directory, and start again.
+- One window at a time: a window you can see holds three connections, and a browser opens only
+  six to one address.
 
 The demo gives a token to anyone who asks, so it listens only on your own machine. Keep it
 that way. The patients are made up.
@@ -34,10 +36,10 @@ that way. The patients are made up.
   about 8 seconds in all.
 - **Show Anna the diagnosis.** Her stream ends with `grants_changed`, and the client opens a
   new one, whose snapshot has the diagnosis.
-- **Do not trust the page.** Click a name under the table to read everything this person
-  received on the current connection, as of that moment. The browser's own search works in it:
-  the front desk has the insurance number, and no diagnosis. "Copy as curl" gives you the same
-  request for a terminal, with a token that is valid for 10 minutes.
+- **Do not trust the page.** Click a name under the table to read the data this person has
+  received since the record was last sent whole, up to that moment. The browser's own search
+  works in it: the front desk has the insurance number, and no diagnosis. "Copy as curl" gives
+  you the same request for a terminal, with a token that is valid for 10 minutes.
 - **Write past the page.** The table follows whoever writes. Run this in a second terminal, in
   the same directory. The doctor sees the note; nobody else gets it.
 

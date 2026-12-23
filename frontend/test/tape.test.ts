@@ -23,9 +23,10 @@ async function tapeOf(...answers: Response[]) {
   return tape.getReceived();
 }
 
-test("nothing is received before the first snapshot or refusal", () => {
+test("before the first snapshot or refusal there are only the answers", () => {
   assert.deepEqual(current([]), []);
-  assert.deepEqual(current([refusal(503)]), []);
+  assert.deepEqual(current([refusal(503), refusal(502)]), [refusal(503), refusal(502)]);
+  assert.deepEqual(current([refusal(503), snapshot()]), [snapshot()]);
 });
 
 test("a connection begins with its snapshot, and until then the last one counts", () => {

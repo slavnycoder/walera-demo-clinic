@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { Change, Demo, User } from "./api.ts";
+import { Button } from "./Button.tsx";
 import type { PatientRecord } from "./record.ts";
 
 export const PEOPLE: { user: User; name: string }[] = [
@@ -93,7 +94,7 @@ export function RecordTable({ records, demo, busy, flip }: Props) {
       <tfoot>
         <tr>
           <td>
-            <button type="button" className="link" disabled={!demo || busy} onClick={() => flip({ reset: true })}>Reset</button>
+            <Button className="act" off={!demo || busy} onClick={() => flip({ reset: true })}>Reset the demo</Button>
           </td>
           {columns.map(({ user }) => <td key={user} className={user}>{switches[user]}</td>)}
         </tr>
@@ -111,17 +112,17 @@ interface SwitchProps extends Omit<Props, "records"> {
   on: string;
 }
 
-/** Disabled until the column shows what was decided. */
+/** Off until the column shows what was decided. */
 function Switch({ demo, busy, flip, name, state, shown, off, on }: SwitchProps) {
   const down = !!demo?.outage;
   const waiting = !!demo && state !== "stopped" && !(state === "live" && shown === demo[name]);
   return (
     <>
-      <button type="button" className="act" disabled={!demo || busy || down || waiting}
-        onClick={() => flip({ [name]: !demo![name] })}>{demo?.[name] ? off : on}</button>
+      <Button className="act" off={!demo || busy || down || waiting}
+        onClick={() => flip({ [name]: !demo![name] })}>{demo?.[name] ? off : on}</Button>
       <p role="status">
         {down ? "Not while the permission check is down"
-          : waiting && (state === "live" ? "Walera checks the rights again within 6 seconds" : "Asking Walera for a new stream")}
+          : waiting && (state === "live" ? "Walera checks the rights again within 6 seconds" : "Waiting for Walera to answer")}
       </p>
     </>
   );

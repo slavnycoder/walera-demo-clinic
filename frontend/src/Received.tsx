@@ -9,20 +9,20 @@ export function Received({ records }: { records: Records }) {
   return (
     <section aria-labelledby="trust">
       <h2 id="trust">Don't trust the page?</h2>
-      <p>Look at exactly what one of them received.</p>
+      <p>Look at the data that one of them received.</p>
       <div className="names">
         {PEOPLE.map(({ user, name }) => (
           <button key={user} type="button" className="link" onClick={() => setView({
             user,
             title: `${name}, as of ${new Date().toLocaleTimeString("en-GB")}`,
-            text: records[user].received.frames.map(print).join("\n\n") || "Nothing yet.",
+            text: print(records[user].received.frames),
           })}>{name}</button>
         ))}
       </div>
       {view && (
         <>
           <h3>{view.title}</h3>
-          <p>Everything on the current connection. What came on earlier ones is not listed.</p>
+          <p>Everything since the record was last sent whole, or refused.</p>
           <pre tabIndex={0} aria-label="Received text">{view.text}</pre>
           <div className="names">
             <Curl key={view.user} user={view.user} />
@@ -34,11 +34,17 @@ export function Received({ records }: { records: Records }) {
   );
 }
 
-function print({ event, data }: Frame): string {
+function print(frames: readonly Frame[]): string {
+  const text = frames.map(({ event, data }) => `${event}\n${indent(data)}`).join("\n\n");
+  if (frames[0]?.event === "initial_data") return text;
+  return text ? `No data came. The server answered:\n\n${text}` : "No data and no answer yet.";
+}
+
+function indent(data: string): string {
   try {
-    return `${event}\n${JSON.stringify(JSON.parse(data), null, 2)}`;
+    return JSON.stringify(JSON.parse(data), null, 2);
   } catch {
-    return `${event}\n${data}`;
+    return data;
   }
 }
 

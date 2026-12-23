@@ -10,13 +10,26 @@ export interface Demo {
   outage: number;
 }
 
+const ANSWER_MS = 5_000;
+
+/** Gives up when no answer comes: beyond six connections a browser lets a request wait without a word. */
+export async function ask(url: string, init: RequestInit, ...signals: AbortSignal[]): Promise<Response> {
+  const hangUp = new AbortController();
+  const timer = setTimeout(() => hangUp.abort(), ANSWER_MS);
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.any([hangUp.signal, ...signals]) });
+  } catch {
+    throw new Error("The demo does not answer. Is it still running, or open in more than one window?");
+  } finally {
+    clearTimeout(timer); // the stream goes on
+  }
+}
+
 async function call<T>(path: string, body?: object): Promise<T> {
-  const response = await fetch(`/api/${path}`, {
+  const response = await ask(`/api/${path}`, {
     method: body ? "POST" : "GET",
     headers: { "Content-Type": "application/json" },
     body: body && JSON.stringify(body),
-  }).catch(() => {
-    throw new Error("The demo does not answer. Is it still running?");
   });
   const text = await response.text();
   if (!response.ok) throw new Error(`The demo's server failed (${`${response.status} ${reasonOf(text)}`.trim()}). Try again in a moment.`);

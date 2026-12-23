@@ -2,7 +2,7 @@
 import { createFrameReader, type Frame } from "./frames.ts";
 
 export interface Received {
-  /** Everything of the current connection. */
+  /** Everything since the last snapshot or refusal. */
   frames: readonly Frame[];
   /** Tables of the last snapshot. One that is missing was not sent, one with no rows is empty. */
   tables: ReadonlySet<string>;
@@ -21,11 +21,8 @@ export const NOTHING: Received = { frames: [], tables: new Set() };
 /** Where the client starts anew: until the next snapshot, or a refusal that is final, it keeps the rows it has. */
 const isStart = ({ event }: Frame) => event === "initial_data" || /^HTTP 40[0134]/.test(event);
 
-/** What this person has now. Empty before the first snapshot or refusal. */
-export function current(frames: readonly Frame[]): readonly Frame[] {
-  const start = frames.findLastIndex(isStart);
-  return start < 0 ? [] : frames.slice(start);
-}
+/** What this person has now. Before the first snapshot or refusal: the answers that brought nothing. */
+export const current = (frames: readonly Frame[]) => frames.slice(Math.max(0, frames.findLastIndex(isStart)));
 
 export function createTape(): Tape {
   let received = NOTHING;

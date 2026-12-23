@@ -64,6 +64,9 @@ test("the diagnosis opens and closes on the patient's open page", async ({ page 
   await button(page, "Hide the diagnosis").click();
   await expect(diagnosis).toHaveText("not sent");
   await expectLive(page, "patient");
+  await button(page, "Anna").click();
+  await expect(received(page)).toContainText("INS-4471-0923");
+  await expect(received(page)).not.toContainText("diagnosis");
   await expect(cell(page, "Diagnosis", "doctor")).toHaveText("Suspected lymphoma");
 });
 
@@ -93,7 +96,7 @@ test("off the case and back within one check", async ({ page }) => {
     await button(page, "Take off the case").click();
     await expect(button(page, "Put back on the case")).toBeVisible();
     await page.waitForTimeout(pause);
-    await button(page, "Reset").click();
+    await button(page, "Reset the demo").click();
     await page.waitForTimeout(8000); // whatever was on its way has arrived
     await expectLive(page, "doctor");
     await expect(button(page, "Take off the case")).toBeEnabled();
@@ -130,7 +133,7 @@ test("Reset brings everything back", async ({ page }) => {
   await expect(cell(page, "Doctor's notes", "doctor")).toContainText("Slept well");
   await button(page, "Take off the case").click();
   await expectRefused(page, "doctor");
-  await button(page, "Reset").click();
+  await button(page, "Reset the demo").click();
   await expect(cell(page, "Diagnosis", "doctor")).toHaveText("Suspected lymphoma");
   await expect(cell(page, "Room", "doctor")).toHaveText("204");
   await expect(cell(page, "Doctor's notes", "doctor")).toHaveText("Tell Anna in person, not by phone.");

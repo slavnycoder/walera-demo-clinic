@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getDemo, setDemo as send, type Change, type Demo } from "./api.ts";
 import { ATTACKS, BREAK, type Attack, type Outcome } from "./attacks.ts";
+import { Button } from "./Button.tsx";
 import { Received } from "./Received.tsx";
 import { useRecord, useVisible } from "./record.ts";
 import { RecordTable } from "./RecordTable.tsx";
@@ -65,9 +66,9 @@ export function App() {
   return (
     <main>
       <h1>Four people open the same patient record</h1>
-      <p className="lead">Each gets only their part. The rest is not hidden on this page: the server does not send it to that person.</p>
+      <p className="lead">Each gets only their part. The rest is not hidden on this page: Walera, the server that feeds it, does not send it to that person.</p>
       <div className="scroll">
-        <RecordTable records={records} demo={demo} busy={sending} flip={flip} />
+        <RecordTable records={records} demo={demo} busy={sending || running} flip={flip} />
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="below">
@@ -78,14 +79,15 @@ export function App() {
             {ATTACKS.map((each) => {
               const outcome = outcomes[each.name];
               const breaking = down && each === BREAK;
+              const verdict = down ? outcome?.verdict : outcome?.verdict.replace("gets in", "got in"); // the outage is over
               return (
                 <li key={each.name}>
                   <div>
-                    <button type="button" className="link" disabled={running || down} onClick={() => attack(each)}>{each.name}</button>
+                    <Button className="link" off={sending || running || down} onClick={() => attack(each)}>{each.name}</Button>
                     <small>{outcome?.proof}</small>
                   </div>
                   <div className={outcome?.alarm ? "verdict alarm" : "verdict"}>
-                    <span role="status">{outcome?.verdict ?? (breaking && "The check is down")}</span>
+                    <span role="status">{verdict ?? (breaking && "The check is down")}</span>
                     {breaking && <small>{outage} s left</small>}
                   </div>
                 </li>

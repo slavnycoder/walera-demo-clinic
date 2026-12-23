@@ -1,5 +1,5 @@
 /** Six attempts to get what is not yours. Plain requests to the same Walera the table uses. */
-import { issue, setDemo, type Demo } from "./api.ts";
+import { ask, issue, setDemo, type Demo } from "./api.ts";
 import { forge } from "./forge.ts";
 import { createFrameReader } from "./frames.ts";
 import { reasonOf } from "./tape.ts";
@@ -20,8 +20,8 @@ export interface Attack {
 const STOLEN_SECONDS = 8;
 const PATIENCE_MS = 25_000; // the token's life, two checks of the rights and a reserve
 
-const open = (path: string, token: string, signal?: AbortSignal) =>
-  fetch(`/sse/v1/${path}`, { headers: { Authorization: `Bearer ${token}` }, signal, cache: "no-store" });
+const open = (path: string, token: string, ...signals: AbortSignal[]) =>
+  ask(`/sse/v1/${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }, ...signals);
 
 /** The verdict comes from the answer: if the door opens, it says so. */
 async function knock(path: string, whose: string, token: string, expected: number): Promise<Outcome> {
