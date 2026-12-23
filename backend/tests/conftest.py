@@ -1,4 +1,3 @@
-import json
 from typing import Any
 
 import pytest
@@ -15,8 +14,8 @@ def clinic(transactional_db: None) -> None:
 
 def post(url: str, body: Any, token: str | None = None) -> tuple[int, Any]:
     headers = {"Authorization": f"Bearer {token}"} if token is not None else {}
-    response = Client().post(url, json.dumps(body), content_type="application/json", headers=headers)
-    return response.status_code, json.loads(response.content)
+    response = Client().post(url, body, content_type="application/json", headers=headers)
+    return response.status_code, response.json()
 
 
 def ask(username: str, channel: str, snapshot: bool = True, token: str | None = None) -> tuple[int, Any]:

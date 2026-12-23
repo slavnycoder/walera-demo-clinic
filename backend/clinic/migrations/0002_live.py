@@ -27,6 +27,9 @@ CREATE PUBLICATION walera_pub FOR TABLE patients, vitals, prescriptions, notes, 
 class Migration(migrations.Migration):
     dependencies = [("clinic", "0001_initial")]
     operations = [
-        migrations.RunSQL(TOUCH + "".join(TRIGGER.format(table=table) for table in CHILDREN)),
-        migrations.RunSQL(PUBLICATION),
+        migrations.RunSQL(
+            TOUCH + "".join(TRIGGER.format(table=table) for table in CHILDREN),
+            "".join(f"DROP TRIGGER touch_patient ON {table};" for table in CHILDREN) + "DROP FUNCTION touch_patient();",
+        ),
+        migrations.RunSQL(PUBLICATION, "DROP PUBLICATION walera_pub;"),
     ]

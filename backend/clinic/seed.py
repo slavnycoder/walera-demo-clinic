@@ -9,8 +9,8 @@ PATIENTS = {
     2: {"name": "Jonas Keller", "room": "117", "diagnosis": "Atrial fibrillation", "insurance_no": "INS-8802-5510"},
 }
 NOTES = {
-    1: "Biopsy on Friday. Tell Anna in person, not by phone.",
-    2: "Asks to keep his employer out of this.",
+    1: {"author": "Dr. Maria Lindt", "text": "Biopsy on Friday. Tell Anna in person, not by phone."},
+    2: {"author": "Dr. Erik Sommer", "text": "Asks to keep his employer out of this."},
 }
 PEOPLE = [
     {"username": "doctor", "name": "Dr. Maria Lindt", "role": "doctor"},
@@ -29,7 +29,7 @@ def reset() -> None:
             Vitals.objects.create(patient_id=patient_id, pulse=72, spo2=98, systolic=120, diastolic=80)
             Prescription.objects.create(patient_id=patient_id, drug="Paracetamol", dose="500 mg, twice a day", given=True)
             Prescription.objects.create(patient_id=patient_id, drug="Saline 0.9 %", dose="500 ml, in the evening")
-            Note.objects.create(patient_id=patient_id, author="Dr. Maria Lindt" if patient_id == 1 else "Dr. Erik Sommer", text=NOTES[patient_id])
+            Note.objects.create(patient_id=patient_id, **NOTES[patient_id])
             Invoice.objects.create(patient_id=patient_id, title="Ward, 3 days", amount="840.00", paid=True)
             Invoice.objects.create(patient_id=patient_id, title="Blood tests", amount="126.50")
     with transaction.atomic():

@@ -4,7 +4,7 @@ import secrets
 SECRET_KEY = secrets.token_urlsafe(32)
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "backend"]  # the browser, and Walera
 
-INSTALLED_APPS = ["dmr", "clinic"]
+INSTALLED_APPS = ["clinic"]
 MIDDLEWARE = []  # no cookies anywhere, so no sessions and no CSRF
 ROOT_URLCONF = "config.urls"
 DATABASES = {
