@@ -1,8 +1,15 @@
+# As in docker compose: the environment wins over .env.
+ifeq ($(origin PORT),undefined)
+-include .env
+endif
+PORT ?= 8082
+export PORT
+
 .PHONY: up down reset logs psql test test-backend test-frontend test-e2e record
 
-up:            ## start everything; http://localhost:8082
+up:            ## build and start everything
 	docker compose up -d --build --wait
-	@echo "Open http://localhost:$${PORT:-8082}"
+	@echo "Open http://localhost:$(PORT)"
 
 down:
 	docker compose down
