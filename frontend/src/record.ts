@@ -18,8 +18,6 @@ export interface PatientRecord extends StoreSnapshot<Tables> {
   received: Received;
 }
 
-const TABLES = { patients: {}, vitals: {}, notes: {}, invoices: {} };
-
 const CONNECTING: StoreSnapshot<Tables> = {
   status: { state: "connecting" },
   tables: { patients: new Map(), vitals: new Map(), notes: new Map(), invoices: new Map() },
@@ -39,7 +37,7 @@ export function useRecord(user: User, visible: boolean, down: boolean, retry: nu
       pk: 1,
       token: () => issue(user), // a new one for every attempt
       fetch: tape.fetch,
-      tables: TABLES,
+      tables: ["patients", "vitals", "notes", "invoices"],
     });
     setOpen({ store, tape });
     return () => store.close();

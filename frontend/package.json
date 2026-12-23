@@ -10,7 +10,7 @@
   "dependencies": {
     "@fontsource/atkinson-hyperlegible": "5.3.1",
     "@fontsource/courier-prime": "5.3.1",
-    "@walera/client": "0.1.0",
+    "@walera/client": "0.2.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
