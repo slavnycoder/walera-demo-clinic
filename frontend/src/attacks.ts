@@ -87,11 +87,8 @@ export const ATTACKS: Attack[] = [
         say("alarm", "The stream outlived its token. The protection failed.");
         return;
       }
-      if (reason !== "auth_revoked") {
-        say("alarm", `The stream ended with ${reason || "no reason"}. Expected auth_revoked, so this proves nothing.`);
-        return;
-      }
-      await knock(say, "patients/1", token, 401);
+      if (reason === "auth_revoked") await knock(say, "patients/1", token, 401);
+      else say("alarm", `The stream ended with ${reason || "no reason"}. Expected auth_revoked, so this proves nothing.`);
     },
   },
   {
