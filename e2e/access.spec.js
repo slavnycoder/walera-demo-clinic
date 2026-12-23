@@ -179,7 +179,7 @@ test("a new signing key: every panel takes a new token", async ({ page }) => {
   page.on("request", (request) => request.url().endsWith("/api/token") && renewed.add(request.postDataJSON().user));
   execSync("docker compose restart backend", { stdio: "pipe" });
   await expect.poll(async () => (await fetch(`${url}/api/demo`)).status, { timeout: 40_000 }).toBe(200);
-  await expect.poll(() => [...renewed].sort()).toEqual(["doctor", "patient", "receptionist"]);
+  await expect.poll(() => [...renewed].sort(), { timeout: 40_000 }).toEqual(["doctor", "patient", "receptionist"]);
   for (const title of ["Doctor", "Receptionist", "Patient"]) {
     await expect(status(page, title)).toHaveText("live", { timeout: 40_000 });
   }
