@@ -103,6 +103,17 @@ def test_tokens_are_issued_to_the_four() -> None:
         assert post("/api/token", body)[0] == 400, body
 
 
+@pytest.mark.parametrize(
+    ("host", "status"),
+    [("localhost:9000", 200), ("127.0.0.1:8082", 200), ("backend:8000", 200), ("evil.example", 400), ("evil.example:8082", 400)],
+)
+def test_a_foreign_host_gets_nothing(host: str, status: int) -> None:
+    """Otherwise a website could point its own name at 127.0.0.1 and read the answers."""
+    client = Client(headers={"Host": host, "Authorization": f"Bearer {tokens.issue('doctor', 60)}"})
+    for url, body in (("/api/token", {"user": "doctor"}), ("/auth/sessions", {"channel": "patients:1", "snapshot": True})):
+        assert client.post(url, body, content_type="application/json").status_code == status, url
+
+
 def test_switches() -> None:
     assert Client().get("/api/demo").json() == {"care": True, "consent": False, "outage": 0}
     assert demo(care=False)["care"] is False
