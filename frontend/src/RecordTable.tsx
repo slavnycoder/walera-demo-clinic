@@ -35,10 +35,11 @@ interface Props {
   records: Records;
   demo: Demo | undefined;
   busy: boolean;
+  attacking: boolean;
   flip(change: Change): void;
 }
 
-export function RecordTable({ records, demo, busy, flip }: Props) {
+export function RecordTable({ records, demo, busy, attacking, flip }: Props) {
   const about: Record<User, string | undefined> = {
     doctor: demo && (demo.care ? "treats Anna" : "no longer treats Anna"),
     receptionist: "does the billing",
@@ -50,7 +51,7 @@ export function RecordTable({ records, demo, busy, flip }: Props) {
     return { user, name, state: record.status.state, here: record.tables.patients.has("1"), values: read(record) };
   });
   const told = records.patient.tables.patients.get("1")?.diagnosis !== undefined;
-  const common = { demo, busy, flip };
+  const common = { demo, busy, attacking, flip };
   const switches: Partial<Record<User, ReactNode>> = {
     doctor: (
       <Switch {...common} name="care" state={records.doctor.status.state} shown
@@ -94,7 +95,7 @@ export function RecordTable({ records, demo, busy, flip }: Props) {
       <tfoot>
         <tr>
           <td>
-            <Button className="act" off={!demo || busy} onClick={() => flip({ reset: true })}>Reset the demo</Button>
+            <Button className="act" off={!demo || busy || attacking} onClick={() => flip({ reset: true })}>Reset the demo</Button>
           </td>
           {columns.map(({ user }) => <td key={user} className={user}>{switches[user]}</td>)}
         </tr>
@@ -113,16 +114,17 @@ interface SwitchProps extends Omit<Props, "records"> {
 }
 
 /** Off until the column shows what was decided. */
-function Switch({ demo, busy, flip, name, state, shown, off, on }: SwitchProps) {
+function Switch({ demo, busy, attacking, flip, name, state, shown, off, on }: SwitchProps) {
   const down = !!demo?.outage;
   const waiting = !!demo && state !== "stopped" && !(state === "live" && shown === demo[name]);
   return (
     <>
-      <Button className="act" off={!demo || busy || down || waiting}
+      <Button className="act" off={!demo || busy || attacking || down || waiting}
         onClick={() => flip({ [name]: !demo![name] })}>{demo?.[name] ? off : on}</Button>
       <p role="status">
         {down ? "Not while the permission check is down"
-          : waiting && (state === "live" ? "Walera checks the rights again within 6 seconds" : "Waiting for Walera to answer")}
+          : waiting ? (state === "live" ? "Walera checks the rights again within 6 seconds" : "Waiting for Walera to answer")
+          : attacking && <span className="late">Not while an attack is running</span>}
       </p>
     </>
   );

@@ -40,6 +40,7 @@ export async function listen(user) {
 export const cell = (page, field, user) =>
   page.getByRole("row").filter({ has: page.getByRole("rowheader", { name: field }) }).locator(`td.${user}`);
 export const state = (page, user) => page.locator(`thead .${user}`).getByRole("status");
+export const note = (page, user) => page.locator(`tfoot .${user}`).getByRole("status");
 export const button = (page, name) => page.getByRole("button", { name, exact: true });
 
 export const expectLive = (page, user, options) => expect(page.locator(`tbody td.${user}.live`)).toHaveCount(6, options);

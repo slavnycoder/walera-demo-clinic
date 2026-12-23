@@ -2,27 +2,29 @@ import { useEffect, useState } from "react";
 import { issue, type User } from "./api.ts";
 import type { Frame } from "./frames.ts";
 import { PEOPLE, type Records } from "./RecordTable.tsx";
+import { isStart } from "./tape.ts";
 
 /** What one of them received, as text that stands still. */
 export function Received({ records }: { records: Records }) {
-  const [view, setView] = useState<{ user: User; title: string; text: string }>();
+  const [view, setView] = useState<{ user: User; title: string; begun: boolean; text: string }>();
+  function show(user: User, name: string) {
+    const { frames } = records[user].received;
+    const title = `${name}, as of ${new Date().toLocaleTimeString("en-GB")}`;
+    setView({ user, title, begun: frames.some(isStart), text: print(frames) });
+  }
   return (
     <section aria-labelledby="trust">
       <h2 id="trust">Don't trust the page?</h2>
       <p>Look at the data that one of them received.</p>
       <div className="names">
         {PEOPLE.map(({ user, name }) => (
-          <button key={user} type="button" className="link" onClick={() => setView({
-            user,
-            title: `${name}, as of ${new Date().toLocaleTimeString("en-GB")}`,
-            text: print(records[user].received.frames),
-          })}>{name}</button>
+          <button key={user} type="button" className="link" onClick={() => show(user, name)}>{name}</button>
         ))}
       </div>
       {view && (
         <>
           <h3>{view.title}</h3>
-          <p>Everything since the record was last sent whole, or refused.</p>
+          {view.begun && <p>Everything since the record was last sent whole, or refused.</p>}
           <pre tabIndex={0} aria-label="Received text">{view.text}</pre>
           <div className="names">
             <Curl key={view.user} user={view.user} />

@@ -19,7 +19,7 @@ export interface Tape {
 export const NOTHING: Received = { frames: [], tables: new Set() };
 
 /** Where the client starts anew: until the next snapshot, or a refusal that is final, it keeps the rows it has. */
-const isStart = ({ event }: Frame) => event === "initial_data" || /^HTTP 40[0134]/.test(event);
+export const isStart = ({ event }: Frame) => event === "initial_data" || /^HTTP 40[0134]/.test(event);
 
 /** What this person has now. Before the first snapshot or refusal: the answers that brought nothing. */
 export const current = (frames: readonly Frame[]) => frames.slice(Math.max(0, frames.findLastIndex(isStart)));

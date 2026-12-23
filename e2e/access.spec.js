@@ -2,10 +2,9 @@
 import { execSync } from "node:child_process";
 import { request as rawRequest } from "node:http";
 import { expect, test } from "@playwright/test";
-import { api, button, cell, enter, expectLive, expectRefused, listen, reset, sql, url } from "./clinic.js";
+import { api, button, cell, enter, expectLive, expectRefused, listen, note, reset, sql, url } from "./clinic.js";
 
 const received = (page) => page.getByLabel("Received text");
-const note = (page, user) => page.locator(`tfoot .${user}`).getByRole("status");
 
 test.beforeEach(reset);
 test.afterAll(reset);
@@ -110,6 +109,7 @@ test("the received text is all that came, and stands still", async ({ page }) =>
   await expect(cell(page, "Diagnosis", "doctor")).toHaveText("Zebra disease");
   await expect(cell(page, "Room", "receptionist")).toHaveText("R-998"); // later than the diagnosis
   await button(page, "Front desk").click();
+  await expect(page.getByText("Everything since the record was last sent whole, or refused.")).toBeVisible();
   const text = await received(page).textContent();
   for (const sent of ["INS-4471-0923", '"room": "204"', '"room": "R-998"']) expect(text).toContain(sent);
   for (const secret of ["diagnosis", "lymphoma", "Zebra", "pulse", "Tell Anna"]) expect(text).not.toContain(secret);

@@ -68,7 +68,7 @@ export function App() {
       <h1>Four people open the same patient record</h1>
       <p className="lead">Each gets only their part. The rest is not hidden on this page: Walera, the server that feeds it, does not send it to that person.</p>
       <div className="scroll">
-        <RecordTable records={records} demo={demo} busy={sending || running} flip={flip} />
+        <RecordTable records={records} demo={demo} busy={sending} attacking={running} flip={flip} />
       </div>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="below">
@@ -79,7 +79,7 @@ export function App() {
             {ATTACKS.map((each) => {
               const outcome = outcomes[each.name];
               const breaking = down && each === BREAK;
-              const verdict = down ? outcome?.verdict : outcome?.verdict.replace("gets in", "got in"); // the outage is over
+              const verdict = outcome?.verdict.replace("gets in", down ? "gets in" : "got in");
               return (
                 <li key={each.name}>
                   <div>

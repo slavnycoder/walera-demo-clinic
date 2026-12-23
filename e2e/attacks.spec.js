@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { api, button, cell, enter, expectLive, expectRefused, reset, state } from "./clinic.js";
+import { api, button, cell, enter, expectLive, expectRefused, note, reset, state } from "./clinic.js";
 
 const row = (page, name) => page.getByRole("listitem").filter({ has: button(page, name) });
 const verdict = (page, name) => row(page, name).getByRole("status");
@@ -41,6 +41,10 @@ test("Use a stolen token", async ({ page }) => {
   await expect(button(page, name)).toBeFocused();
   // Taking the doctor off now would cut the stream for another reason.
   for (const other of ["Take off the case", "Reset the demo"]) await expect(button(page, other)).toBeDisabled();
+  await button(page, "Take off the case").click({ force: true });
+  await page.waitForTimeout(1000); // an answer would have come
+  await expect(button(page, "Take off the case")).toBeVisible();
+  await expect(note(page, "doctor")).toHaveText("Not while an attack is running");
   await expect(verdict(page, name)).toHaveText("Cut off when it expired", { timeout: 20_000 });
   await expect(row(page, name)).toContainText("Dr. Lindt's token: 200, then auth_revoked");
   await expect(row(page, name)).toContainText("the same token: 401 invalid or expired token");
@@ -83,6 +87,7 @@ test("a page opened during the outage", async ({ page }) => {
   await expect(page.locator("td.doctor.whole")).toHaveText("Connecting");
   await button(page, "Dr. Lindt").click();
   await expect(page.getByLabel("Received text")).toContainText("No data came. The server answered:\n\nHTTP 503");
+  await expect(page.getByText("Everything since the record")).toHaveCount(0); // it was neither sent nor refused
   for (const user of ["doctor", "receptionist", "patient"]) await expectLive(page, user, { timeout: 40_000 });
   await expectRefused(page, "outsider");
   await expect(button(page, "Open another patient's record")).toBeEnabled();

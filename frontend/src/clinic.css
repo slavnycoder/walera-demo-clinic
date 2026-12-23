@@ -21,6 +21,8 @@ h3 { margin-top: 18px; font-size: 17px; }
 small { display: block; color: var(--quiet); font-size: 15px; font-weight: 400; }
 button { font: inherit; color: var(--ink); font-weight: 700; cursor: pointer; }
 [aria-disabled="true"] { opacity: 0.55; cursor: default; transition: opacity 0s 0.15s; } /* most attacks are over sooner: no flicker */
+.late { animation: late 0.15s step-end; }
+@keyframes late { from { visibility: hidden; } }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
 .lead { max-width: 62ch; margin: 10px 0 22px; font-size: 19px; }
 .link { padding: 0; border: 0; background: none; text-align: left; text-decoration: underline; text-underline-offset: 3px; }
