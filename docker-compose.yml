@@ -58,6 +58,19 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
+  web:
+    build: ./frontend
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PORT:-8082}:8082"
+    healthcheck: # the page is worth nothing without the two behind it
+      <<: *health
+      test: wget -qO /dev/null http://127.0.0.1:8082/api/demo && wget -qO /dev/null http://walera:8080/healthz
+    depends_on:
+      backend: { condition: service_healthy }
+      walera: { condition: service_healthy }
+      monitors: { condition: service_started }
+
   backend-test:
     <<: *backend
     build: { context: ./backend, target: test }
