@@ -16,7 +16,8 @@ services:
     environment:
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: clinic
-    command: postgres -c wal_level=logical
+    # The last two: its log would otherwise quote the row of a refused write.
+    command: postgres -c wal_level=logical -c log_error_verbosity=terse -c log_min_error_statement=panic
     volumes:
       - pgdata:/var/lib/postgresql
       - ./db/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
