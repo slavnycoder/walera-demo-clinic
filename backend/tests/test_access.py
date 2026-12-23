@@ -11,24 +11,17 @@ from tests.conftest import ask, post
 pytestmark = pytest.mark.usefixtures("clinic")
 
 # Written out: this is what leaves the server.
-VITALS = ["id", "patient_id", "pulse", "spo2", "systolic", "diastolic"]
-PRESCRIPTIONS = ["id", "patient_id", "drug", "dose", "given"]
+VITALS = ["id", "patient_id", "pulse"]
 NOTES = ["id", "patient_id", "author", "text"]
 INVOICES = ["id", "patient_id", "title", "amount", "paid"]
-DOCTOR = {
-    "patients": ["id", "name", "room", "diagnosis"],
-    "vitals": VITALS, "prescriptions": PRESCRIPTIONS, "notes": NOTES,
-}
+DOCTOR = {"patients": ["id", "name", "room", "diagnosis"], "vitals": VITALS, "notes": NOTES}
 RECEPTIONIST = {"patients": ["id", "name", "room", "insurance_no"], "invoices": INVOICES}
-PATIENT = {
-    "patients": ["id", "name", "room", "insurance_no"],
-    "vitals": VITALS, "prescriptions": PRESCRIPTIONS, "invoices": INVOICES,
-}
+PATIENT = {"patients": ["id", "name", "room", "insurance_no"], "vitals": VITALS, "invoices": INVOICES}
 PATIENT_TOLD = PATIENT | {"patients": ["id", "name", "room", "insurance_no", "diagnosis"]}
-ROWS = {"patients": 1, "vitals": 1, "prescriptions": 2, "notes": 1, "invoices": 2}
+ROWS = {"patients": 1, "vitals": 1, "notes": 1, "invoices": 2}
 
 
-def expect_chart(username: str, patient_id: int, tables: dict[str, list[str]]) -> None:
+def expect_record(username: str, patient_id: int, tables: dict[str, list[str]]) -> None:
     status, answer = ask(username, f"patients:{patient_id}")
     assert status == 200
     assert (answer["user_id"], answer["ttl_seconds"]) == (username, 4)
@@ -49,11 +42,11 @@ def expect_chart(username: str, patient_id: int, tables: dict[str, list[str]]) -
      ("patient", 1, PATIENT), ("outsider", 2, DOCTOR)],
 )
 def test_grant_and_snapshot(username: str, patient_id: int, tables: dict[str, list[str]]) -> None:
-    expect_chart(username, patient_id, tables)
+    expect_record(username, patient_id, tables)
 
 
 @pytest.mark.parametrize(("username", "patient_id"), [("doctor", 2), ("patient", 2), ("outsider", 1)])
-def test_a_chart_of_somebody_else(username: str, patient_id: int) -> None:
+def test_a_record_of_somebody_else(username: str, patient_id: int) -> None:
     status, answer = ask(username, f"patients:{patient_id}")
     assert status == 403
     assert "initial_data" not in answer
@@ -65,14 +58,14 @@ def test_a_chart_of_somebody_else(username: str, patient_id: int) -> None:
     ["patients:all", "notes:1", "notes:all", "people:doctor", "patients:01", "patients:+1", "patients:١",
      "patients:", "patients", "", "patients:0", "patients:3", "patients:99999999999999999999"],
 )
-def test_only_single_charts_can_be_opened(username: str, channel: str) -> None:
+def test_only_single_records_can_be_opened(username: str, channel: str) -> None:
     assert ask(username, channel)[0] == 403
 
 
 def test_consent_opens_the_diagnosis_to_the_patient() -> None:
     Consent.objects.create(patient_id=1)
-    expect_chart("patient", 1, PATIENT_TOLD)
-    expect_chart("receptionist", 1, RECEPTIONIST)
+    expect_record("patient", 1, PATIENT_TOLD)
+    expect_record("receptionist", 1, RECEPTIONIST)
 
 
 def test_a_doctor_taken_off_the_case() -> None:
@@ -107,8 +100,8 @@ def test_amounts_are_text_as_walera_sends_them() -> None:
     assert ask("patient", "patients:1")[1]["initial_data"]["invoices"][0]["amount"] == "840.00"
 
 
-def test_walera_gets_the_chart_tables_only() -> None:
+def test_walera_gets_the_record_tables_only() -> None:
     with connection.cursor() as cursor:
         cursor.execute("SELECT tablename FROM pg_publication_tables WHERE pubname = 'walera_pub'")
         tables = {table for table, in cursor.fetchall()}
-    assert tables == {"patients", "vitals", "prescriptions", "notes", "invoices"}
+    assert tables == {"patients", "vitals", "notes", "invoices"}

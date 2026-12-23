@@ -2,14 +2,14 @@
 
 from django.db import transaction
 
-from clinic.models import CareTeam, Consent, Invoice, Note, Outage, Patient, Person, Prescription, Vitals
+from clinic.models import CareTeam, Consent, Invoice, Note, Outage, Patient, Person, Vitals
 
 PATIENTS = {
     1: {"name": "Anna Weber", "room": "204", "diagnosis": "Suspected lymphoma", "insurance_no": "INS-4471-0923"},
     2: {"name": "Jonas Keller", "room": "117", "diagnosis": "Atrial fibrillation", "insurance_no": "INS-8802-5510"},
 }
 NOTES = {
-    1: {"author": "Dr. Maria Lindt", "text": "Biopsy on Friday. Tell Anna in person, not by phone."},
+    1: {"author": "Dr. Maria Lindt", "text": "Tell Anna in person, not by phone."},
     2: {"author": "Dr. Erik Sommer", "text": "Asks to keep his employer out of this."},
 }
 PEOPLE = [
@@ -24,11 +24,9 @@ def reset() -> None:
     for patient_id, fields in PATIENTS.items():
         with transaction.atomic():  # one each: two patients in one transaction would close both streams
             Patient.objects.update_or_create(pk=patient_id, defaults=fields)
-            for child in (Vitals, Prescription, Note, Invoice):
+            for child in (Vitals, Note, Invoice):
                 child.objects.filter(patient=patient_id).delete()
-            Vitals.objects.create(patient_id=patient_id, pulse=72, spo2=98, systolic=120, diastolic=80)
-            Prescription.objects.create(patient_id=patient_id, drug="Paracetamol", dose="500 mg, twice a day", given=True)
-            Prescription.objects.create(patient_id=patient_id, drug="Saline 0.9 %", dose="500 ml, in the evening")
+            Vitals.objects.create(patient_id=patient_id, pulse=72)
             Note.objects.create(patient_id=patient_id, **NOTES[patient_id])
             Invoice.objects.create(patient_id=patient_id, title="Ward, 3 days", amount="840.00", paid=True)
             Invoice.objects.create(patient_id=patient_id, title="Blood tests", amount="126.50")

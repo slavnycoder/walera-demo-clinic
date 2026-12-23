@@ -83,26 +83,10 @@ class Migration(migrations.Migration):
             },
         ),
         migrations.CreateModel(
-            name='Prescription',
-            fields=[
-                ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
-                ('drug', models.TextField()),
-                ('dose', models.TextField()),
-                ('given', models.BooleanField(default=False)),
-                ('patient', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='clinic.patient')),
-            ],
-            options={
-                'db_table': 'prescriptions',
-            },
-        ),
-        migrations.CreateModel(
             name='Vitals',
             fields=[
                 ('id', models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name='ID')),
                 ('pulse', models.SmallIntegerField()),
-                ('spo2', models.SmallIntegerField()),
-                ('systolic', models.SmallIntegerField()),
-                ('diastolic', models.SmallIntegerField()),
                 ('patient', models.ForeignKey(on_delete=django.db.models.deletion.CASCADE, to='clinic.patient')),
             ],
             options={

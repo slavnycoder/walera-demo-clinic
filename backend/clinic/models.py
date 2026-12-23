@@ -15,22 +15,9 @@ class Patient(models.Model):
 class Vitals(models.Model):
     patient = models.ForeignKey(Patient, models.CASCADE)
     pulse = models.SmallIntegerField()
-    spo2 = models.SmallIntegerField()
-    systolic = models.SmallIntegerField()
-    diastolic = models.SmallIntegerField()
 
     class Meta:
         db_table = "vitals"
-
-
-class Prescription(models.Model):
-    patient = models.ForeignKey(Patient, models.CASCADE)
-    drug = models.TextField()
-    dose = models.TextField()
-    given = models.BooleanField(default=False)
-
-    class Meta:
-        db_table = "prescriptions"
 
 
 class Note(models.Model):
@@ -59,7 +46,7 @@ class Person(models.Model):
     username = models.TextField(primary_key=True)
     name = models.TextField()
     role = models.TextField()  # doctor, receptionist, patient
-    patient = models.ForeignKey(Patient, models.CASCADE, null=True)  # whose own chart it is
+    patient = models.ForeignKey(Patient, models.CASCADE, null=True)  # whose own record it is
 
     class Meta:
         db_table = "people"

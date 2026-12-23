@@ -19,10 +19,5 @@ class Command(BaseCommand):
                 with transaction.atomic():
                     # The patient first, as in seed.reset(): the other order can deadlock with it.
                     Patient.objects.select_for_update().get(pk=patient_id)
-                    Vitals.objects.filter(patient=patient_id).update(
-                        pulse=round(pulse + 5 * wave + random.uniform(-2, 2)),
-                        spo2=random.choice((97, 98, 98, 99)),
-                        systolic=round(122 + 6 * wave + random.uniform(-2, 2)),
-                        diastolic=round(79 + 3 * wave + random.uniform(-1, 1)),
-                    )
+                    Vitals.objects.filter(patient=patient_id).update(pulse=round(pulse + 5 * wave + random.uniform(-2, 2)))
             time.sleep(1)

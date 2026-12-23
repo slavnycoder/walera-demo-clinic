@@ -1,6 +1,6 @@
 from django.db import migrations
 
-CHILDREN = ("vitals", "prescriptions", "notes", "invoices")
+CHILDREN = ("vitals", "notes", "invoices")
 
 TOUCH = """
 CREATE FUNCTION touch_patient() RETURNS trigger LANGUAGE plpgsql AS $$
@@ -19,7 +19,7 @@ CREATE TRIGGER touch_patient AFTER INSERT OR UPDATE OR DELETE ON {table}
 """
 
 PUBLICATION = """
-CREATE PUBLICATION walera_pub FOR TABLE patients, vitals, prescriptions, notes, invoices
+CREATE PUBLICATION walera_pub FOR TABLE patients, vitals, notes, invoices
     WITH (publish = 'insert, update, delete');
 """
 

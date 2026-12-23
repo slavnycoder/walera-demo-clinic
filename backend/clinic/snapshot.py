@@ -5,16 +5,16 @@ from typing import Any
 from django.db import connection, transaction
 
 from clinic import access
-from clinic.models import Invoice, Note, Patient, Person, Prescription, Vitals
+from clinic.models import Invoice, Note, Patient, Person, Vitals
 
-MODELS = {model._meta.db_table: model for model in (Patient, Vitals, Prescription, Note, Invoice)}
+MODELS = {model._meta.db_table: model for model in (Patient, Vitals, Note, Invoice)}
 
 Rows = dict[str, list[dict[str, Any]]]
 
 
-def open_chart(person: Person, channel: str, with_rows: bool) -> tuple[access.Columns, Rows | None] | None:
-    """The grant and its rows as of one moment, or None if this person may not open the chart."""
-    patient_id = access.chart_of(channel)
+def open_record(person: Person, channel: str, with_rows: bool) -> tuple[access.Columns, Rows | None] | None:
+    """The grant and its rows as of one moment, or None if this person may not open the record."""
+    patient_id = access.record_of(channel)
     if patient_id is None:
         return None
     with transaction.atomic():

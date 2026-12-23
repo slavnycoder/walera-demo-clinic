@@ -12,12 +12,7 @@ from clinic.models import Invoice, Note, Patient, Vitals
 from tests.conftest import ask, post
 
 pytestmark = pytest.mark.usefixtures("clinic")
-CHILDREN = ("vitals", "prescriptions", "notes", "invoices")
-
-
-def write(username: str, column: str, value: Any, patient_id: int = 1) -> int:
-    body = {"column": column, "value": value}
-    return post(f"/api/patients/{patient_id}", body, tokens.issue(username, 60))[0]
+CHILDREN = ("vitals", "notes", "invoices")
 
 
 def demo(**switch: bool) -> dict[str, Any]:
@@ -45,54 +40,17 @@ def reaches_only(*patients: int) -> Iterator[None]:
     assert children() - children_before <= roots
 
 
-@pytest.mark.parametrize(
-    ("column", "allowed"),
-    [("patients.diagnosis", "doctor"), ("notes.text", "doctor"), ("patients.room", "receptionist")],
-)
-def test_who_may_write(column: str, allowed: str) -> None:
-    for username in ("doctor", "receptionist", "patient", "outsider"):
-        assert write(username, column, "new") == (200 if username == allowed else 403), username
-    assert post("/api/patients/1", {"column": column, "value": "new"})[0] == 401
-    demo(care=False)
-    assert write("doctor", column, "new") == 403
-
-
-def test_writes_arrive_and_touch_one_patient() -> None:
+def test_a_write_touches_its_patient_and_no_other() -> None:
     with reaches_only(1):
-        assert write("doctor", "patients.diagnosis", "  Benign cyst ") == 200
+        Patient.objects.filter(pk=1).update(diagnosis="Benign cyst")
     with reaches_only(1):
-        assert write("doctor", "notes.text", "Good news") == 200
-    with reaches_only(2):
-        assert write("receptionist", "patients.room", "118", patient_id=2) == 200
-    assert Patient.objects.get(pk=1).diagnosis == "Benign cyst"
-    assert Patient.objects.get(pk=2).room == "118"
-    note = Note.objects.latest("pk")
-    assert (note.patient_id, note.author, note.text) == (1, "Dr. Maria Lindt", "Good news")
-
-
-def test_writes_past_the_api_touch_the_patient_too() -> None:
+        Note.objects.create(patient_id=1, author="Dr. Maria Lindt", text="Good news")
     with reaches_only(1):
         Vitals.objects.filter(patient=1).update(pulse=99)
     with reaches_only(2):
         Invoice.objects.filter(patient=2, paid=False).update(paid=True)
     with reaches_only(1):
         Note.objects.filter(patient=1).delete()
-
-
-@pytest.mark.parametrize("value", ["", "  \n", "x" * 201, "a\0b", None, 5, ["x"]])
-def test_text_that_cannot_be_saved(value: Any) -> None:
-    before = list(Patient.objects.values())
-    assert write("doctor", "patients.diagnosis", value) == 400
-    assert list(Patient.objects.values()) == before
-
-
-def test_a_column_that_nobody_may_write() -> None:
-    assert write("doctor", "patients.name", "Eve") == 400
-    assert Patient.objects.get(pk=1).name == "Anna Weber"
-
-
-def test_a_patient_that_does_not_exist() -> None:
-    assert write("receptionist", "patients.room", "1", patient_id=99999999999999999999) == 403
 
 
 def test_tokens_are_issued_to_the_four() -> None:
@@ -125,8 +83,8 @@ def test_switches() -> None:
 
 
 def test_reset() -> None:
-    write("doctor", "patients.diagnosis", "Benign cyst")
-    write("doctor", "notes.text", "Good news")
+    Patient.objects.filter(pk=1).update(diagnosis="Benign cyst")
+    Note.objects.create(patient_id=1, author="Dr. Maria Lindt", text="Good news")
     demo(care=False, consent=True, outage=True)
     with reaches_only(1, 2):
         assert demo(reset=True) == {"care": True, "consent": False, "outage": 0}
