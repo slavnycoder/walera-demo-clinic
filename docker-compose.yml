@@ -1,0 +1,37 @@
+name: walera-demo-clinic
+
+x-backend: &backend
+  build: ./backend
+  image: ${COMPOSE_PROJECT_NAME}-backend # one build for three services
+  init: true # Python as the first process would ignore "stop"
+  restart: unless-stopped
+
+x-health: &health
+  interval: 2s
+  start_period: 60s
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: clinic
+    command: postgres -c wal_level=logical
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/roles.sql:/docker-entrypoint-initdb.d/roles.sql:ro
+    healthcheck:
+      <<: *health
+      test: pg_isready -h 127.0.0.1 -U postgres -d clinic # over TCP: ready only after roles.sql
+
+  backend-test:
+    <<: *backend
+    build: { context: ./backend, target: test }
+    image: ${COMPOSE_PROJECT_NAME}-backend-test
+    restart: "no"
+    profiles: [test]
+    depends_on:
+      postgres: { condition: service_healthy }
+
+volumes:
+  pgdata:
