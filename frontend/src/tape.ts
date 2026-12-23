@@ -15,9 +15,10 @@ export interface Tape {
   getFrames(): readonly Printed[];
 }
 
-const isOpening = ({ event }: Frame) => event.startsWith("HTTP ");
+/** A stream or a final refusal. After any other answer, such as 503, the client keeps its rows and tries again. */
+const isOpening = ({ event }: Frame) => /^HTTP (200|40[0134])/.test(event);
 
-/** The frames since the server last answered a request to connect, that answer included. */
+/** The frames of the current connection, or of the last one while a new one fails, from the server's answer on. */
 export function current(frames: readonly Printed[]): readonly Printed[] {
   return frames.slice(Math.max(0, frames.findLastIndex(isOpening)));
 }

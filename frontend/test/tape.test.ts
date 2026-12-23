@@ -62,6 +62,12 @@ test("no tables were sent to a connection that was refused", () => {
   assert.equal(sentTables(frames).size, 0);
 });
 
+test("a failed attempt to reconnect takes nothing back", () => {
+  const frames = [frame("HTTP 200"), frame("initial_data", { patients: [], notes: [] }), tx("lymphoma"), frame("HTTP 503"), frame("HTTP 429")];
+  assert.equal(count(frames, "lymphoma"), 1);
+  assert.deepEqual([...sentTables(frames)], ["patients", "notes"]);
+});
+
 test("the tape reads along a stream and does not keep it from the client", async () => {
   const wire = 'retry: 15000\n\nevent: initial_data\ndata: {"patients":[]}\n\n';
   globalThis.fetch = async () => new Response(wire, { headers: { "content-type": "text/event-stream" } });
