@@ -6,7 +6,7 @@ export default defineConfig({
   expect: { timeout: 12_000 }, // a change of rights takes up to 8 s
   use: {
     baseURL: `http://localhost:${process.env.PORT ?? 8082}`,
-    viewport: { width: 1600, height: 1000 },
+    viewport: { width: 1280, height: 800 },
     trace: "retain-on-failure",
   },
 });
