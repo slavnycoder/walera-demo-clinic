@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from typing import Any
 
@@ -82,8 +83,12 @@ def test_writes_past_the_api_touch_the_patient_too() -> None:
 def test_text_that_cannot_be_saved(value: Any) -> None:
     before = list(Patient.objects.values())
     assert write("doctor", "patients.diagnosis", value) == 400
-    assert write("doctor", "patients.name", "Eve") == 400
     assert list(Patient.objects.values()) == before
+
+
+def test_a_column_that_nobody_may_write() -> None:
+    assert write("doctor", "patients.name", "Eve") == 400
+    assert Patient.objects.get(pk=1).name == "Anna Weber"
 
 
 def test_a_patient_that_does_not_exist() -> None:
@@ -102,7 +107,6 @@ def test_switches() -> None:
     assert Client().get("/api/demo").json() == {"care": True, "consent": False, "outage": 0}
     assert demo(care=False)["care"] is False
     assert demo(care=False)["care"] is False  # twice is fine
-    assert demo(care=True)["care"] is True
     assert demo(care=True, consent=True) == {"care": True, "consent": True, "outage": 0}
     assert "diagnosis" in ask("patient", "patients:1")[1]["tables"]["patients"]
     assert demo(outage=True)["outage"] == 30
@@ -117,3 +121,14 @@ def test_reset() -> None:
         assert demo(reset=True) == {"care": True, "consent": False, "outage": 0}
     assert Patient.objects.get(pk=1).diagnosis == seed.PATIENTS[1]["diagnosis"]
     assert Note.objects.count() == 2
+
+
+def test_resets_at_the_same_moment() -> None:
+    def reset(_: int) -> int:
+        try:
+            return post("/api/demo", {"reset": True})[0]
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(8) as pool:
+        assert list(pool.map(reset, range(16))) == [200] * 16

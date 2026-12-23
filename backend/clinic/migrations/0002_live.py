@@ -29,7 +29,7 @@ class Migration(migrations.Migration):
     operations = [
         migrations.RunSQL(
             TOUCH + "".join(TRIGGER.format(table=table) for table in CHILDREN),
-            "".join(f"DROP TRIGGER touch_patient ON {table};" for table in CHILDREN) + "DROP FUNCTION touch_patient();",
+            "DROP FUNCTION touch_patient() CASCADE;",
         ),
         migrations.RunSQL(PUBLICATION, "DROP PUBLICATION walera_pub;"),
     ]

@@ -1,6 +1,7 @@
 """Every request to Django, on django-modern-rest."""
 
 import math
+import threading
 from datetime import timedelta
 from http import HTTPStatus
 from typing import Annotated, Literal
@@ -17,6 +18,8 @@ from clinic.snapshot import Rows, open_chart
 
 TTL_SECONDS = 4  # how soon an open stream learns that its rights have changed
 OUTAGE_SECONDS = 30
+# Two resets at once would collide in the database. A thread lock is enough: Django runs as one process.
+switching = threading.Lock()
 
 
 def error(status: HTTPStatus) -> ResponseSpec:
@@ -148,17 +151,18 @@ class DemoController(ClinicController):
 
     @modify(status_code=HTTPStatus.OK)
     def post(self, parsed_body: Body[Switch]) -> DemoState:
-        if parsed_body.reset:
-            seed.reset()
-        if parsed_body.care is True:
-            CareTeam.objects.get_or_create(doctor_id="doctor", patient_id=1)
-        elif parsed_body.care is False:
-            CareTeam.objects.filter(doctor="doctor", patient=1).delete()
-        if parsed_body.consent is True:
-            Consent.objects.get_or_create(patient_id=1)
-        elif parsed_body.consent is False:
-            Consent.objects.filter(patient=1).delete()
-        if parsed_body.outage:
-            until = timezone.now() + timedelta(seconds=OUTAGE_SECONDS)
-            Outage.objects.update_or_create(pk=1, defaults={"until": until})
-        return self.get()
+        with switching:
+            if parsed_body.reset:
+                seed.reset()
+            if parsed_body.care is True:
+                CareTeam.objects.get_or_create(doctor_id="doctor", patient_id=1)
+            elif parsed_body.care is False:
+                CareTeam.objects.filter(doctor="doctor", patient=1).delete()
+            if parsed_body.consent is True:
+                Consent.objects.get_or_create(patient_id=1)
+            elif parsed_body.consent is False:
+                Consent.objects.filter(patient=1).delete()
+            if parsed_body.outage:
+                until = timezone.now() + timedelta(seconds=OUTAGE_SECONDS)
+                Outage.objects.update_or_create(pk=1, defaults={"until": until})
+            return self.get()
