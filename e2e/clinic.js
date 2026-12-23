@@ -1,25 +1,20 @@
-import { execFileSync } from "node:child_process";
-import { fileURLToPath } from "node:url";
 import { expect } from "@playwright/test";
 
 export const url = `http://localhost:${process.env.PORT ?? 8082}`;
 
-/** Returns the status and the body, whatever they are. */
+/** Posts, and returns the status and the body, whatever they are. */
 export async function api(path, body, token) {
   const response = await fetch(`${url}/api/${path}`, {
-    method: body ? "POST" : "GET",
+    method: "POST",
     headers: { "Content-Type": "application/json", ...(token && { Authorization: `Bearer ${token}` }) },
-    body: body && JSON.stringify(body),
+    body: JSON.stringify(body),
   });
   return { status: response.status, body: await response.json() };
 }
 
-export const issue = async (user, seconds = 600) => (await api("token", { user, seconds })).body.token;
+const issue = async (user) => (await api("token", { user })).body.token;
 export const write = async (user, column, value) => (await api("patients/1", { column, value }, await issue(user))).status;
 export const reset = async () => expect((await api("demo", { reset: true })).status).toBe(200);
-
-export const compose = (...args) =>
-  execFileSync("docker", ["compose", ...args], { cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: "pipe" });
 
 /** Opens the chart of patient 1 as this person and keeps every byte that comes. */
 export async function listen(user) {

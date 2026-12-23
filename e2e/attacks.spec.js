@@ -51,7 +51,7 @@ test("Break the permission check", async ({ page }) => {
 
   await page.reload(); // in the middle of the outage
   await expect(log(page)).toContainText("Permission check down");
-  await expect(status(page, "Doctor")).toHaveText(/^connecting/);
+  await expect(status(page, "Doctor")).toHaveText("connecting: 503");
   await search(page).fill("Suspected lymphoma");
   await expect(matches(page, "Doctor")).toHaveText("Nothing received yet");
   for (const title of ["Doctor", "Receptionist", "Patient"]) {
