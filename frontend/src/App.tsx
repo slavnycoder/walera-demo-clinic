@@ -33,8 +33,12 @@ export function App() {
   const outsider = useChart("outsider", visible, retry);
 
   const fail = (reason: unknown) => setError((reason as Error).message);
+  const load = async () => {
+    setDemo(await getDemo());
+    setError("");
+  };
   useEffect(() => {
-    if (visible) getDemo().then(setDemo, fail); // another tab may have changed it
+    if (visible) load().catch(fail); // another tab may have changed it
   }, [visible]);
 
   const outage = demo?.outage ?? 0;
@@ -59,11 +63,11 @@ export function App() {
     try {
       setDemo(await send(change));
       setError("");
-      if (change.care || reset) setRetry((n) => n + 1); // a refused client does not try again by itself
     } catch (reason) {
-      setDemo(demo);
+      await load().catch(() => setDemo(demo)); // the server may have done it all the same
       fail(reason);
     }
+    if (change.care || reset) setRetry((n) => n + 1); // a refused client does not try again by itself
     setSending(false);
   }
 
@@ -101,7 +105,7 @@ export function App() {
               onChange={(event) => flip({ consent: event.target.checked })} />
             Diagnosis open to the patient
           </label>
-          <button type="button" disabled={sending} onClick={() => flip({ reset: true })}>Reset</button>
+          <button type="button" disabled={!demo || sending} onClick={() => flip({ reset: true })}>Reset</button>
           {error && <span role="alert">{error}</span>}
         </div>
         <div className="search">

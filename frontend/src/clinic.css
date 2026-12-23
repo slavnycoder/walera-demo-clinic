@@ -63,11 +63,14 @@ form [role="alert"] { width: 100%; }
 
 .tape { margin-top: auto; padding-top: 8px; border-top: 1px solid var(--rule); }
 .tape h3 { display: flex; justify-content: space-between; }
-.tape ol { height: 150px; padding: 0; overflow: auto; list-style: none; font: 12px/1.7 var(--mono); }
+.tape h3 em { color: var(--ink); }
+.tape ol { position: relative; height: 170px; padding: 0; overflow: auto; list-style: none; font: 12px/1.7 var(--mono); }
 .tape summary { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: pointer; }
 .tape summary span { color: var(--quiet); }
 .tape .refusal b { color: var(--alarm); }
-.tape pre { max-height: 220px; overflow: auto; padding: 6px; background: var(--wall); line-height: 1.4; }
+.tape .earlier > * { opacity: 0.55; }
+.tape li.earlier:first-child::before, .tape li:not(.earlier) + li.earlier::before { content: "earlier connections"; display: block; border-top: 1px solid var(--quiet); color: var(--quiet); }
+.tape pre { padding: 6px; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--wall); line-height: 1.4; }
 .curl { display: flex; flex-direction: column; gap: 6px; align-items: start; }
 .curl input { width: 100%; font: 12px var(--mono); }
 

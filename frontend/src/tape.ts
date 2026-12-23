@@ -15,18 +15,19 @@ export interface Tape {
   getFrames(): readonly Printed[];
 }
 
-/** A stream or a final refusal. After any other answer, such as 503, the client keeps its rows and tries again. */
-const isOpening = ({ event }: Frame) => /^HTTP (200|40[0134])/.test(event);
+/** Where the client starts anew: until the next snapshot, or a refusal that is final, it keeps the rows it has. */
+const isStart = ({ event }: Frame) => event === "initial_data" || /^HTTP 40[0134]/.test(event);
 
-/** The frames of the current connection, or of the last one while a new one fails, from the server's answer on. */
+/** What this person has now. Empty before the first snapshot or refusal. */
 export function current(frames: readonly Printed[]): readonly Printed[] {
-  return frames.slice(Math.max(0, frames.findLastIndex(isOpening)));
+  const start = frames.findLastIndex(isStart);
+  return start < 0 ? [] : frames.slice(start);
 }
 
 /** Everything of the current connection, or the search would deny what did arrive. The limit is for what came before. */
 export function keep(frames: readonly Printed[], fresh: readonly Printed[]): readonly Printed[] {
   const all = [...frames, ...fresh];
-  return all.slice(Math.max(0, Math.min(all.findLastIndex(isOpening), all.length - KEEP)));
+  return all.slice(-Math.max(KEEP, current(all).length));
 }
 
 export function createTape(): Tape {
@@ -91,8 +92,8 @@ function respell(data: string): string {
 
 /** Tables of the current snapshot. One that is missing was not sent, one with no rows is empty. */
 export function sentTables(frames: readonly Printed[]): Set<string> {
-  const snapshot = current(frames).find(({ event }) => event === "initial_data");
-  return new Set(snapshot ? Object.keys(JSON.parse(snapshot.data)) : []);
+  const [start] = current(frames);
+  return new Set(start?.event === "initial_data" ? Object.keys(JSON.parse(start.data)) : []);
 }
 
 /** Why a request was refused, in the words of Django or Walera. */

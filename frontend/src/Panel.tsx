@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from "react";
 import type { Status } from "@walera/client";
 import { issue, write, type Column, type User } from "./api.ts";
 import type { Chart } from "./chart.ts";
@@ -16,6 +16,7 @@ export interface Person {
 
 export function Panel({ person, chart, needle }: { person: Person; chart: Chart; needle: string }) {
   const { status, frames } = chart;
+  const received = current(frames);
   const matches = useMemo(() => count(frames, needle), [frames, needle]);
   return (
     <section className={`panel ${status.state}`} aria-label={person.title}>
@@ -24,14 +25,16 @@ export function Panel({ person, chart, needle }: { person: Person; chart: Chart;
         <span className="status">{describe(status)}</span>
         <p>{person.name}</p>
         {needle.trim() && (
-          <p className={`matches ${matches ? "found" : ""}`}>{matches ? `Found ${matches} ×` : "Not in the data"}</p>
+          <p className={`matches ${matches ? "found" : ""}`}>
+            {matches ? `Found ${matches} ×` : received.length ? "Not in the data" : "Nothing received yet"}
+          </p>
         )}
       </header>
       <ChartView chart={chart} />
-      {status.state === "live" && person.writes.map(({ column, label }) => (
-        <WriteForm key={column} user={person.user} column={column} label={label} />
+      {status.state !== "stopped" && person.writes.map(({ column, label }) => (
+        <WriteForm key={column} user={person.user} column={column} label={label} live={status.state === "live"} />
       ))}
-      <TapeView frames={frames} />
+      <TapeView frames={frames} received={received} />
       <Curl user={person.user} />
     </section>
   );
@@ -88,11 +91,14 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 
 const NotSent = () => <span className="not-sent">not sent</span>;
 
-function WriteForm({ user, column, label }: { user: User; column: Column; label: string }) {
+/** Stays on the page while the chart reconnects, or half a note would be lost. */
+function WriteForm({ user, column, label, live }: { user: User; column: Column; label: string; live: boolean }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState("");
+  const [sending, setSending] = useState(false);
   async function save(event: FormEvent) {
     event.preventDefault();
+    setSending(true);
     try {
       await write(user, column, value);
       setValue("");
@@ -100,30 +106,48 @@ function WriteForm({ user, column, label }: { user: User; column: Column; label:
     } catch (reason) {
       setError((reason as Error).message);
     }
+    setSending(false);
   }
   return (
     <form onSubmit={save}>
-      <input aria-label={label} placeholder={label} value={value} maxLength={200} required
+      <input aria-label={label} placeholder={label} value={value} maxLength={200} required disabled={!live}
         onChange={(event) => setValue(event.target.value)} />
-      <button>Save</button>
+      <button disabled={!live || sending}>Save</button>
       {error && <p role="alert">{error}</p>}
     </form>
   );
 }
 
-function TapeView({ frames }: { frames: readonly Printed[] }) {
-  const received = current(frames).reduce((sum, { bytes }) => sum + bytes, 0);
+function TapeView({ frames, received }: { frames: readonly Printed[]; received: readonly Printed[] }) {
+  const [held, setHeld] = useState<{ id: number; lines: readonly Printed[] }>();
+  if (held && !frames.length) setHeld(undefined); // a new tape: the tab was hidden
+
+  const [start] = received;
+  const newest = frames.slice(-TAPE_LINES);
+  const lines = held?.lines ?? (start && !newest.includes(start) ? [start, ...newest.slice(1)] : newest);
+  // The answer that opened the stream stands before the snapshot and belongs to it.
+  const answer = frames.at(-received.length - 1);
+  const since = (answer?.event === "HTTP 200" ? answer : start)?.id ?? 0;
   return (
     <div className="tape">
-      <h3>Received <span>{size(received)}</span></h3>
+      <h3>
+        Received on this connection {held && <em>list held</em>}
+        <span>{size(received.reduce((sum, { bytes }) => sum + bytes, 0))}</span>
+      </h3>
       <ol>
-        {frames.slice(-TAPE_LINES).reverse().map((frame) => {
+        {lines.toReversed().map((frame) => {
           const { title, rows }: Summary = frame.event.startsWith("HTTP ") ? { title: frame.event } : summarize(frame);
           const tables = rows && Object.entries(rows).map(([table, n]) => `${table} ${n}`).join(", ");
+          const refusal = frame.event === "error" || /^HTTP [45]/.test(frame.event);
           return (
-            <li key={frame.id} className={frame.event === "error" || /^HTTP [45]/.test(frame.event) ? "refusal" : ""}>
-              <details>
-                <summary><b>{title}</b> <span>{tables}</span></summary>
+            <li key={frame.id} className={`${refusal ? "refusal" : ""} ${frame.id < since ? "earlier" : ""}`}>
+              <details open={held?.id === frame.id} onToggle={({ currentTarget: details }) => {
+                if (details.open) details.closest("ol")!.scrollTop = details.offsetTop;
+              }}>
+                <summary onClick={(event) => {
+                  event.preventDefault(); // React opens it, one at a time
+                  setHeld(held?.id === frame.id ? undefined : { id: frame.id, lines });
+                }}><b>{title}</b> <span>{tables}</span></summary>
                 <pre>{readable(frame.data)}</pre>
               </details>
             </li>
@@ -134,18 +158,35 @@ function TapeView({ frames }: { frames: readonly Printed[] }) {
   );
 }
 
+const TOKEN_MINUTES = 10;
+
 /** The same request without this page, for those who do not believe it. */
 function Curl({ user }: { user: User }) {
-  const [command, setCommand] = useState("");
+  const [made, setMade] = useState<{ command: string; label: string }>();
+  const [error, setError] = useState("");
+  useEffect(() => {
+    if (!made) return;
+    const timer = setTimeout(() => setMade(undefined), TOKEN_MINUTES * 60_000);
+    return () => clearTimeout(timer);
+  }, [made]);
+
   async function make() {
-    const text = `curl -N -H 'Authorization: Bearer ${await issue(user)}' ${location.origin}/sse/v1/patients/1`;
-    setCommand(text);
-    await navigator.clipboard?.writeText(text).catch(() => {}); // it can be copied by hand as well
+    try {
+      const token = await issue(user, TOKEN_MINUTES * 60);
+      const command = `curl -N -H 'Authorization: Bearer ${token}' ${location.origin}/sse/v1/patients/1`;
+      const label = await navigator.clipboard.writeText(command)
+        .then(() => `Copied, valid for ${TOKEN_MINUTES} minutes`, () => "Copy it from the field");
+      setMade({ command, label });
+      setError("");
+    } catch (reason) {
+      setError((reason as Error).message);
+    }
   }
   return (
     <div className="curl">
-      <button type="button" onClick={make}>{command ? "Copied, valid for 10 minutes" : "Copy as curl"}</button>
-      {command && <input readOnly aria-label="curl command" value={command} onFocus={(event) => event.target.select()} />}
+      <button type="button" onClick={make}>{made?.label ?? "Copy as curl"}</button>
+      {made && <input readOnly aria-label="curl command" value={made.command} onFocus={(event) => event.target.select()} />}
+      {error && <p role="alert">{error}</p>}
     </div>
   );
 }
