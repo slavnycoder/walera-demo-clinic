@@ -122,16 +122,17 @@ function TapeView({ frames, received }: { frames: readonly Printed[]; received: 
   if (held && !frames.length) setHeld(undefined); // a new tape: the tab was hidden
 
   const [start] = received;
-  const newest = frames.slice(-TAPE_LINES);
-  const lines = held?.lines ?? (start && !newest.includes(start) ? [start, ...newest.slice(1)] : newest);
+  const lines = held?.lines
+    ?? (received.length > TAPE_LINES ? [start!, ...frames.slice(1 - TAPE_LINES)] : frames.slice(-TAPE_LINES));
   // The answer that opened the stream stands before the snapshot and belongs to it.
   const answer = frames.at(-received.length - 1);
   const since = (answer?.event === "HTTP 200" ? answer : start)?.id ?? 0;
+  const past = held && held.id < since;
   return (
     <div className="tape">
       <h3>
-        Received on this connection {held && <em>list held</em>}
-        <span>{size(received.reduce((sum, { bytes }) => sum + bytes, 0))}</span>
+        Received on {past ? "an earlier" : "this"} connection {held && <em>list held</em>}
+        {!past && <span>{size(received.reduce((sum, { bytes }) => sum + bytes, 0))}</span>}
       </h3>
       <ol>
         {lines.toReversed().map((frame) => {
