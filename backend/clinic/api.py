@@ -7,13 +7,15 @@ from http import HTTPStatus
 from typing import Annotated, Literal
 
 import msgspec
+from django.conf import settings
 from django.utils import timezone
+from django.utils.crypto import constant_time_compare
 from dmr import APIError, Body, Controller, ResponseSpec, modify
 from dmr.errors import ErrorType
 from dmr.plugins.msgspec import MsgspecSerializer
 
 from clinic import access, seed, tokens
-from clinic.models import CareTeam, Consent, Outage
+from clinic.models import CareTeam, Consent, Outage, Person
 from clinic.snapshot import Rows, open_record
 
 TTL_SECONDS = 4  # how soon an open stream learns that its rights have changed
@@ -27,7 +29,7 @@ switching = threading.Lock()
 
 class WaleraRequest(msgspec.Struct):
     channel: str
-    snapshot: bool
+    user_id: str | None = None  # set for a stream that is open already
 
 
 class WaleraGrant(msgspec.Struct, omit_defaults=True):
@@ -35,6 +37,7 @@ class WaleraGrant(msgspec.Struct, omit_defaults=True):
     tables: access.Columns
     ttl_seconds: int  # no default: it would be omitted
     initial_data: Rows | None = None
+    expires_at: int | None = None
 
 
 def error(status: HTTPStatus) -> ResponseSpec:
@@ -51,16 +54,26 @@ class WaleraController(Controller[MsgspecSerializer]):
         ],
     )
     def post(self, parsed_body: Body[WaleraRequest]) -> WaleraGrant:
+        if not constant_time_compare(self.request.headers.get("X-Walera-Secret", ""), settings.WALERA_AUTH_SECRET):
+            raise self.refusal(HTTPStatus.SERVICE_UNAVAILABLE, "this is not Walera, or its secret is wrong")
         if Outage.objects.filter(until__gt=timezone.now()).exists():
             raise self.refusal(HTTPStatus.SERVICE_UNAVAILABLE, "the permission check is down")
-        person = tokens.person_of(self.request)
+        opening = parsed_body.user_id is None
+        expires_at = None
+        if opening:
+            person, expires = tokens.person_of(self.request)
+            expires_at = math.ceil(expires)  # the stream ends with the token it was opened with
+        else:
+            person = Person.objects.filter(pk=parsed_body.user_id).first()
         if person is None:
             raise self.refusal(HTTPStatus.UNAUTHORIZED, "invalid or expired token")
-        record = open_record(person, parsed_body.channel, with_rows=parsed_body.snapshot)
+        record = open_record(person, parsed_body.channel, with_rows=opening)
         if record is None:
             raise self.refusal(HTTPStatus.FORBIDDEN, "not allowed")
         tables, rows = record
-        return WaleraGrant(user_id=person.pk, tables=tables, ttl_seconds=TTL_SECONDS, initial_data=rows)
+        return WaleraGrant(
+            user_id=person.pk, tables=tables, ttl_seconds=TTL_SECONDS, initial_data=rows, expires_at=expires_at,
+        )
 
     def refusal(self, status: HTTPStatus, text: str) -> APIError:
         return APIError(self.format_error(text, error_type=ErrorType.security), status_code=status)

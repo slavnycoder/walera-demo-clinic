@@ -4,6 +4,7 @@ from contextlib import contextmanager
 from typing import Any
 
 import pytest
+from django.conf import settings
 from django.db import connection
 from django.test import Client
 
@@ -56,7 +57,7 @@ def test_a_write_touches_its_patient_and_no_other() -> None:
 def test_tokens_are_issued_to_the_four() -> None:
     status, answer = post("/api/token", {"user": "receptionist"})
     assert status == 200
-    asked = post("/auth/sessions", {"channel": "patients:1", "snapshot": False}, answer["token"])
+    asked = post("/auth/permissions", {"channel": "patients:1"}, answer["token"])
     assert asked[1]["user_id"] == "receptionist"
     for body in ({"user": "root"}, {"user": "doctor", "seconds": 601}, {"user": "doctor", "seconds": 0}, {}):
         assert post("/api/token", body)[0] == 400, body
@@ -68,8 +69,10 @@ def test_tokens_are_issued_to_the_four() -> None:
 )
 def test_a_foreign_host_gets_nothing(host: str, status: int) -> None:
     """Otherwise a website could point its own name at 127.0.0.1 and read the answers."""
-    client = Client(headers={"Host": host, "Authorization": f"Bearer {tokens.issue('doctor', 60)}"})
-    for url, body in (("/api/token", {"user": "doctor"}), ("/auth/sessions", {"channel": "patients:1", "snapshot": True})):
+    client = Client(headers={
+        "Host": host, "Authorization": f"Bearer {tokens.issue('doctor', 60)}", "X-Walera-Secret": settings.WALERA_AUTH_SECRET,
+    })
+    for url, body in (("/api/token", {"user": "doctor"}), ("/auth/permissions", {"channel": "patients:1"})):
         assert client.post(url, body, content_type="application/json").status_code == status, url
 
 

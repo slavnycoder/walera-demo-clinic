@@ -14,14 +14,15 @@ def issue(username: str, seconds: float) -> str:
     return signing.dumps({"user": username, "exp": time.time() + seconds}, salt=SALT)
 
 
-def person_of(request: HttpRequest) -> Person | None:
+def person_of(request: HttpRequest) -> tuple[Person | None, float]:
+    """Whose token it is, and when it expires."""
     scheme, _, token = request.headers.get("Authorization", "").partition(" ")
     if scheme != "Bearer":
-        return None
+        return None, 0
     try:
         claims = signing.loads(token, salt=SALT)
     except signing.BadSignature:
-        return None
+        return None, 0
     if claims["exp"] <= time.time():
-        return None
-    return Person.objects.filter(pk=claims["user"]).first()
+        return None, 0
+    return Person.objects.filter(pk=claims["user"]).first(), claims["exp"]

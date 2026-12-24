@@ -56,7 +56,7 @@ that way. The patients are made up.
   | The doctor's token, the stream of all patients | `403` |
   | The front desk's token, a doctor's note directly by its table | `403` |
   | The patient's token with the name changed to the doctor's | `401` |
-  | A stolen token of the doctor | It works until it expires. At the next check the stream ends with `auth_revoked`, and a new one gets `401`. |
+  | A stolen token of the doctor | It works until it expires. Then the stream ends with `auth_revoked`, and a new one gets `401`. |
   | The permission check is down for 30 seconds | New streams get `503`. Open ones end with `auth_unavailable` within 20 seconds. |
 
 ## How it works
@@ -64,7 +64,7 @@ that way. The patients are made up.
 ```
 browser ─── POST /api/… ───► Django ─────────────────────► PostgreSQL ◄─── monitors
    ▲                           ▲                                │
-   │                           │ POST /auth/sessions            │ WAL
+   │                           │ POST /auth/permissions         │ WAL
    │                           │ "may this token see patient 1?"│
    └─────────── SSE ───────── Walera ◄──────────────────────────┘
 ```
@@ -75,7 +75,9 @@ second. Not drawn: Caddy, which serves the page and passes the browser's request
 Walera knows no roles. It passes the token to Django and gets back a list of tables and
 columns, and the snapshot. It sends the snapshot as it is, and cuts every later change down
 to the list; only the primary key is always sent. While a stream is open, it asks again
-every 4 seconds. The demo sets this; the default is a minute.
+every 4 seconds, by the name of the person: it uses the token only once. The demo sets the 4
+seconds; the default is a minute. Django also says when the token expires, and the stream
+ends then. A secret that both know tells Django that it is Walera who asks.
 
 | To see | Look at |
 | --- | --- |
@@ -118,7 +120,7 @@ the page [`@walera/client`](https://www.npmjs.com/package/@walera/client).
 ## What only a demo does
 
 Tokens without a password, four of them on one page; switches that anyone may use; plain
-HTTP; database passwords in the repository. In your application the token comes from your
+HTTP; database passwords and Walera's secret in the repository. In your application the token comes from your
 login, and Walera asks your backend over HTTPS.
 
 ## Development

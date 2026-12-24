@@ -1,9 +1,11 @@
 import logging
+import os
 import secrets
 import traceback
 
 # Signs the tokens. New at every start: a key in a public repository would let anyone forge them.
 SECRET_KEY = secrets.token_urlsafe(32)
+WALERA_AUTH_SECRET = os.environ["WALERA_AUTH_SECRET"]
 ALLOWED_HOSTS = ["localhost", "127.0.0.1", "backend"]  # the browser, and Walera
 
 INSTALLED_APPS = ["clinic"]

@@ -162,14 +162,14 @@ test("a new signing key: everybody takes a new token", async ({ page }) => {
   await enter(page);
   const renewed = new Set();
   page.on("request", (request) => request.url().endsWith("/api/token") && renewed.add(request.postDataJSON().user));
-  execSync("docker compose restart backend", { stdio: "pipe" });
+  execSync("docker compose restart backend walera", { stdio: "pipe" });
   await expect.poll(async () => (await fetch(`${url}/api/demo`)).status, { timeout: 40_000 }).toBe(200);
   await expect.poll(() => [...renewed].sort(), { timeout: 40_000 }).toEqual(["doctor", "patient", "receptionist"]);
   for (const user of ["doctor", "receptionist", "patient"]) await expectLive(page, user, { timeout: 40_000 });
 });
 
 test("the browser cannot ask the permission check itself", async () => {
-  const response = await fetch(`${url}/auth/sessions`, { method: "POST" });
+  const response = await fetch(`${url}/auth/permissions`, { method: "POST" });
   expect([404, 405]).toContain(response.status);
 });
 

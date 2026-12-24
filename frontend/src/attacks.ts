@@ -18,7 +18,7 @@ export interface Attack {
 }
 
 const STOLEN_SECONDS = 8;
-const PATIENCE_MS = 25_000; // the token's life, two checks of the rights and a reserve
+const PATIENCE_MS = 25_000; // the token's life and a reserve
 
 const open = (path: string, token: string, ...signals: AbortSignal[]) =>
   ask(`/sse/v1/${path}`, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }, ...signals);
@@ -65,7 +65,6 @@ export const ATTACKS: Attack[] = [
   {
     name: "Use a stolen token",
     async run(say) {
-      const expires = Date.now() + STOLEN_SECONDS * 1000;
       const token = await issue("doctor", STOLEN_SECONDS);
       const patience = AbortSignal.timeout(PATIENCE_MS);
       const response = await open("patients/1", token, patience);
@@ -84,8 +83,7 @@ export const ATTACKS: Attack[] = [
           if (done) break;
           for (const { event, data } of read(value)) {
             if (event === "error") reason = reasonOf(data);
-            else if (Date.now() < expires) say({ verdict: `It works, for ${STOLEN_SECONDS} seconds`, proof });
-            else say({ verdict: "Expired, the next check is due", proof });
+            else say({ verdict: `It works, for ${STOLEN_SECONDS} seconds`, proof });
           }
         }
       } catch (error) {

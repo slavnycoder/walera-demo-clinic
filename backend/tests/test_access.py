@@ -1,3 +1,4 @@
+import time
 from datetime import timedelta
 
 import pytest
@@ -6,7 +7,7 @@ from django.utils import timezone
 
 from clinic import tokens
 from clinic.models import CareTeam, Consent, Outage
-from tests.conftest import ask, post
+from tests.conftest import ask, ask_again, post
 
 pytestmark = pytest.mark.usefixtures("clinic")
 
@@ -70,13 +71,34 @@ def test_consent_opens_the_diagnosis_to_the_patient() -> None:
 
 def test_a_doctor_taken_off_the_case() -> None:
     CareTeam.objects.filter(doctor="doctor").delete()
-    assert ask("doctor", "patients:1", snapshot=False)[0] == 403
+    assert ask_again("doctor", "patients:1")[0] == 403
 
 
 def test_no_rows_on_refresh() -> None:
-    status, answer = ask("doctor", "patients:1", snapshot=False)
+    status, answer = ask_again("doctor", "patients:1")
     assert status == 200
     assert "initial_data" not in answer
+    assert "expires_at" not in answer
+    assert answer["tables"] == ask("doctor", "patients:1")[1]["tables"]
+
+
+def test_a_stream_ends_with_its_token() -> None:
+    before = time.time()
+    expires_at = ask("doctor", "patients:1")[1]["expires_at"]
+    assert before + 60 <= expires_at <= time.time() + 61
+
+
+@pytest.mark.parametrize("secret", ["", "x", "demo"])
+def test_only_walera_gets_an_answer(secret: str) -> None:
+    good = tokens.issue("doctor", 60)
+    for body, token in (({"channel": "patients:1"}, good), ({"channel": "patients:1", "user_id": "doctor"}, None)):
+        status, answer = post("/auth/permissions", body, token, secret)
+        assert status == 503
+        assert "tables" not in answer
+
+
+def test_a_person_who_is_gone() -> None:
+    assert ask_again("nobody", "patients:1")[0] == 401
 
 
 def test_tokens() -> None:
@@ -85,8 +107,8 @@ def test_tokens() -> None:
     of_patient = tokens.issue("patient", 60).partition(":")[2]
     for bad in ("", "x", good[:-1], f"{payload}:{of_patient}", f"{payload}x:{signature}",
                 tokens.issue("doctor", -1), tokens.issue("nobody", 60)):
-        assert post("/auth/sessions", {"channel": "patients:1", "snapshot": True}, bad)[0] == 401, bad
-    assert post("/auth/sessions", {"channel": "patients:1", "snapshot": True})[0] == 401
+        assert post("/auth/permissions", {"channel": "patients:1"}, bad)[0] == 401, bad
+    assert post("/auth/permissions", {"channel": "patients:1"})[0] == 401
 
 
 def test_during_an_outage_nobody_gets_an_answer() -> None:
